@@ -157,6 +157,20 @@ object LicenseManager {
         _trialActive.value = remaining > 0L
         _trialExpired.value = remaining <= 0L
 
+        // Aviso de que la prueba está por terminar (una sola vez, a los
+        // últimos 5 minutos) para que dé tiempo a escribir por Telegram.
+        if (remaining in 1L..(5 * 60 * 1000L) &&
+            !prefs.getBoolean("trial_warned5", false)
+        ) {
+            prefs.edit().putBoolean("trial_warned5", true).apply()
+            appContext?.let { ctx ->
+                runCatching {
+                    com.andymatt1.escudoweb.vpn.ShieldNotification
+                        .notifyTrialEnding(ctx, remaining)
+                }
+            }
+        }
+
         // Si la prueba termina mientras el escudo está encendido, se apaga.
         if (wasActive && remaining <= 0L) {
             appContext?.let { ctx ->

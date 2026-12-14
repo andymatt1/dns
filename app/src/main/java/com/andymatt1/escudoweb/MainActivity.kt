@@ -9,7 +9,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
@@ -36,6 +38,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.andymatt1.escudoweb.ui.analysis.AnalysisScreen
 import com.andymatt1.escudoweb.ui.common.ForceUpdateDialog
+import com.andymatt1.escudoweb.ui.common.TrialStatusBar
 import com.andymatt1.escudoweb.ui.home.HomeScreen
 import com.andymatt1.escudoweb.ui.settings.SettingsScreen
 import com.andymatt1.escudoweb.ui.theme.BgDeep
@@ -91,9 +94,13 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
         colors = listOf(BgDeep, androidx.compose.ui.graphics.Color(0xFF08142E), BgDeep)
     )
 
-    // Al abrir la app: consulta version.json una vez (dispara forceUpdate).
+    // Al abrir la app: consulta version.json una vez (dispara forceUpdate)
+    // y programa el informe semanal de protección.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         UpdateManager.checkOnStart(context)
+        runCatching {
+            com.andymatt1.escudoweb.report.WeeklyReport.schedule(context)
+        }
     }
 
     Scaffold(
@@ -136,16 +143,25 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
             }
         }
     ) { padding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(background)
                 .padding(padding)
         ) {
-            when (tab) {
-                0 -> HomeScreen(viewModel = viewModel, onToggle = toggleProtection)
-                1 -> AnalysisScreen()
-                else -> SettingsScreen(viewModel = viewModel)
+            // Cuenta regresiva visible en las tres pestañas.
+            TrialStatusBar()
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                when (tab) {
+                    0 -> HomeScreen(viewModel = viewModel, onToggle = toggleProtection)
+                    1 -> AnalysisScreen()
+                    else -> SettingsScreen(viewModel = viewModel)
+                }
             }
         }
     }

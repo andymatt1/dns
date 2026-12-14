@@ -109,6 +109,13 @@ object StatsStore {
         prefs.edit().putLong("last_list_update", time).apply()
     }
 
+    /** Total de bloqueos al último informe semanal (base para el delta). */
+    fun weeklyBaseline(): Int = prefs.getInt("weekly_baseline", 0)
+
+    fun setWeeklyBaseline(value: Int) {
+        prefs.edit().putInt("weekly_baseline", value).apply()
+    }
+
     fun autoUpdateLists(): Boolean = prefs.getBoolean("auto_update_lists", true)
 
     fun setAutoUpdateLists(enabled: Boolean) {

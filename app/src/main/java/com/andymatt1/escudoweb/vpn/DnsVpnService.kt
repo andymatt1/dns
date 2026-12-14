@@ -2,7 +2,9 @@ package com.andymatt1.escudoweb.vpn
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.andymatt1.escudoweb.data.BlocklistManager
 import com.andymatt1.escudoweb.data.StatsStore
@@ -16,6 +18,7 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 
 /**
  * VPN local que solo intercepta las consultas DNS del dispositivo.
@@ -62,6 +65,11 @@ class DnsVpnService : VpnService() {
 
     private val workers = Executors.newFixedThreadPool(4) { runnable ->
         Thread(runnable, "dns-worker").apply { isDaemon = true }
+    }
+
+    /** Refresca el contador de la notificación persistente. */
+    private val notifier = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "shield-notifier").apply { isDaemon = true }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -113,6 +121,20 @@ class DnsVpnService : VpnService() {
         tun = descriptor
         running = true
         _isRunning.value = true
+
+        // Notificación persistente (contador + botón) y arranque automático
+        // tras reiniciar el teléfono.
+        BootReceiver.setDesired(this, true)
+        runCatching { promoteToForeground() }
+        runCatching {
+            notifier.scheduleWithFixedDelay({
+                if (running) {
+                    ShieldNotification.show(
+                        this@DnsVpnService, StatsStore.blockedTotal.value
+                    )
+                }
+            }, 5L, 15L, TimeUnit.SECONDS)
+        }
 
         readerThread = Thread({
             val input = FileInputStream(descriptor.fileDescriptor)
@@ -228,6 +250,25 @@ class DnsVpnService : VpnService() {
         return null
     }
 
+    /** Sube el servicio a primer plano con la notificación del escudo. */
+    private fun promoteToForeground() {
+        val notification = ShieldNotification.build(this, StatsStore.blockedTotal.value)
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(
+                    ShieldNotification.NOTIF_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(ShieldNotification.NOTIF_ID, notification)
+            }
+        } catch (_: Exception) {
+            // Último recurso sin tipo (no debe pasar en un dispositivo sano).
+            runCatching { startForeground(ShieldNotification.NOTIF_ID, notification) }
+        }
+    }
+
     /** El usuario revocó la VPN desde Ajustes u otra app la tomó. */
     override fun onRevoke() {
         stopVpn()
@@ -249,11 +290,17 @@ class DnsVpnService : VpnService() {
         }
         tun = null
         _isRunning.value = false
+
+        // El escudo quedó apagado: no debe re-encenderse al reiniciar.
+        runCatching { BootReceiver.setDesired(this, false) }
+        runCatching { ShieldNotification.cancel(this) }
+        runCatching { stopForeground(true) }
     }
 
     override fun onDestroy() {
         running = false
         cleanup()
+        notifier.shutdownNow()
         workers.shutdownNow()
         super.onDestroy()
     }

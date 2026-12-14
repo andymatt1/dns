@@ -19,8 +19,21 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
 ## Características
 
 - **Interruptor ON/OFF** animado con halo, activación con un toque.
-- **Prueba gratis de 1 hora** para usuarios nuevos, con contador regresivo;
-  al agotarse ofrece contacto por Telegram para comprar la licencia.
+- **Prueba gratis de 1 hora** con contador regresivo visible en las tres
+  pestañas; a los 5 minutos finales avisa por notificación y ofrece las
+  licencias **mensual** y **anual** por Telegram. El dispositivo queda
+  registrado (servidor + archivos), así que **no se puede repetir** la
+  prueba borrando datos o reinstalando.
+- **Actualización obligatoria**: `version.json` puede forzar una
+  actualización con un diálogo que no se puede cerrar.
+- **Notificación persistente** con el contador de bloqueados en vivo y
+  botón de apagado, tipo antivirus de escritorio.
+- **Arranque automático**: si el escudo estaba encendido, vuelve a
+  levantarse solo después de reiniciar el teléfono.
+- **Informe semanal**: cada 7 días notifica cuántos anuncios se
+  bloquearon (solo si hubo bloqueos).
+- **Comprobar que funciona**: prueba en vivo que le pregunta al motor de
+  bloqueo si un dominio de anuncios real devuelve 0.0.0.0.
 - **Todo en uno**: al encender el escudo se activan anti-anuncios,
   anti-phishing/malware en DNS y anti-rastreo.
 - **Desinstalar en un toque** las apps detectadas, y **vigilancia en
@@ -101,9 +114,10 @@ La release se firma sola con `keystore.properties` + `app/escudoweb.keystore`
 ```
 app/src/main/java/com/andymatt1/escudoweb/
 ├── data/          # StatsStore (estadísticas/lista blanca) + BlocklistManager
-├── vpn/           # DnsVpnService + utilidades de paquetes DNS
+├── vpn/           # DnsVpnService, notificación del escudo, boot, prueba DNS
 ├── analysis/      # Analyzer + ThreatMonitor (vigilancia en tiempo real)
-├── license/       # Licencias Supabase + prueba gratis de 1 hora
+├── report/        # Informe semanal de protección
+├── license/       # Licencias Supabase + prueba gratis + registro anti-duplicado
 ├── updater/       # version.json, descarga e instalación, receiver
 ├── ui/theme/      # Paleta oscura esmeralda/cian
 ├── ui/home/       # Escudo: botón, contadores, protecciones, recientes

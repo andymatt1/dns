@@ -146,6 +146,8 @@ private fun TrialCard(modifier: Modifier, remainingMs: Long) {
                 color = TextSecondary, fontSize = 12.5.sp, lineHeight = 18.sp
             )
             Spacer(Modifier.height(12.dp))
+            PlanButtons()
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { showForm = !showForm },
@@ -159,10 +161,60 @@ private fun TrialCard(modifier: Modifier, remainingMs: Long) {
                     Text("Ya tengo código", color = TextPrimary, fontSize = 13.sp)
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            PlanButtons()
             AnimatedVisibility(visible = showForm) {
                 CodeForm()
             }
         }
+    }
+}
+
+// ------------------------------------------------- plan mensual / anual
+
+/**
+ * Opciones de licencia. El precio lo define el vendedor por Telegram:
+ * aquí solo se elige el plan y se abre el chat con el mensaje listo.
+ */
+@Composable
+private fun PlanButtons() {
+    val context = LocalContext.current
+
+    Column {
+        Text(
+            "Elige tu licencia (el precio te lo confirmo al instante):",
+            color = TextSecondary, fontSize = 12.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { openTelegram(context, "Quiero la licencia MENSUAL de EscudoWeb") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("📅 Mensual", color = TextPrimary, fontSize = 13.sp)
+            }
+            OutlinedButton(
+                onClick = { openTelegram(context, "Quiero la licencia ANUAL de EscudoWeb") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("🗓 Anual", color = TextPrimary, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+private fun openTelegram(context: android.content.Context, message: String) {
+    runCatching {
+        context.startActivity(
+            Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://t.me/$TELEGRAM_USER?text=${Uri.encode(message)}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }
 
@@ -214,7 +266,9 @@ private fun ExpiredCard(modifier: Modifier) {
                     color = Color(0xFF04121B), fontWeight = FontWeight.Bold, fontSize = 14.sp
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
+            PlanButtons()
+            Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { showForm = !showForm },
                 modifier = Modifier.fillMaxWidth(),

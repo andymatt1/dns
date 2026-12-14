@@ -1,9 +1,9 @@
 {
-  "latestVersion": "1.5.1",
-  "latestVersionCode": 9,
-  "sha256": "169df2eee8d955e5b704fb4fe263ce1d39d3150cd8789de99e7770adcf30ef46",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.5.1/escudoweb-v1.5.1.apk",
-  "changelog": "Actualización obligatoria y registro anti-duplicado de la prueba gratis.",
+  "latestVersion": "1.6.0",
+  "latestVersionCode": 10,
+  "sha256": "f61f2efa036dbf1d679097af6ddc7b6a9396aac974445e4d3f2d4068bea2a516",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.0/escudoweb-v1.6.0.apk",
+  "changelog": "Cuenta regresiva en todas las pestañas, aviso a los 5 minutos con licencias mensual/anual, notificación persistente, arranque automático, informe semanal y prueba en vivo del escudo.",
   "forceUpdate": true,
-  "forceMessage": "Hay una versión nueva con correcciones importantes y protección contra el uso repetido de la prueba gratis. Actualiza para seguir usando EscudoWeb."
+  "forceMessage": "Versión nueva con correcciones y mejoras importantes. Actualiza para seguir usando EscudoWeb."
 }
