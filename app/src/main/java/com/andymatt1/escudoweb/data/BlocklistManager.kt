@@ -32,7 +32,9 @@ object BlocklistManager {
     private val SOURCES = listOf(
         "https://adaway.org/hosts.txt",
         "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-        "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt"
+        "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt",
+        // Phishing y malware: dominios de estafas activas (protección extra).
+        "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-ACTIVE.txt"
     )
 
     private const val UPDATE_INTERVAL_MS = 24L * 60 * 60 * 1000 // 24 horas

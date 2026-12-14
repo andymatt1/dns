@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.andymatt1.escudoweb.ui.analysis.AnalysisScreen
 import com.andymatt1.escudoweb.ui.home.HomeScreen
 import com.andymatt1.escudoweb.ui.settings.SettingsScreen
 import com.andymatt1.escudoweb.ui.theme.BgDeep
@@ -95,7 +98,18 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
                     onClick = { tab = 1 },
                     icon = {
                         Icon(
-                            if (tab == 1) Icons.Filled.Settings else Icons.Outlined.Settings,
+                            if (tab == 1) Icons.Filled.Analytics else Icons.Outlined.Analytics,
+                            contentDescription = "Analizar"
+                        )
+                    },
+                    label = { Text("Analizar") }
+                )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = {
+                        Icon(
+                            if (tab == 2) Icons.Filled.Settings else Icons.Outlined.Settings,
                             contentDescription = "Ajustes"
                         )
                     },
@@ -112,6 +126,7 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
         ) {
             when (tab) {
                 0 -> HomeScreen(viewModel = viewModel, onToggle = toggleProtection)
+                1 -> AnalysisScreen()
                 else -> SettingsScreen(viewModel = viewModel)
             }
         }

@@ -19,9 +19,14 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
 ## Características
 
 - **Interruptor ON/OFF** animado con halo, activación con un toque.
-- **Listas de bloqueo**: AdAway + StevenBlack hosts + AdGuard DNS filter
-  (se descargan y fusionan cada 24 h) con lista integrada de respaldo
-  offline (incluye dominios de anuncios de YouTube/Google y redes comunes).
+- **Intro con video** al abrir la app (toca para saltar).
+- **Pestaña "Analizar ahora"**: análisis local de malware por heurísticas de
+  permisos (troyanos SMS, droppers, apps ocultas), archivos basura, archivos
+  duplicados (tamaño + SHA-256) y auditoría de permisos (accesibilidad,
+  lectores de notificaciones, apps instaladas fuera de Play Store).
+- **Listas de bloqueo**: AdAway + StevenBlack hosts + AdGuard DNS filter +
+  Phishing.Database (phishing activo) cada 24 h, con lista integrada de
+  respaldo offline (incluye dominios de anuncios de YouTube/Google).
 - **Estadísticas**: total de bloqueos, dominios en lista, antigüedad de las
   listas y registro de dominios bloqueados recientemente.
 - **Lista blanca**: permite dominios concretos que no deben bloquearse.
@@ -82,11 +87,14 @@ apksigner sign --ks mi-keystore.jks \
 app/src/main/java/com/andymatt1/escudoweb/
 ├── data/          # StatsStore (estadísticas/lista blanca) + BlocklistManager
 ├── vpn/           # DnsVpnService + utilidades de paquetes DNS
+├── analysis/      # Analyzer: malware, basura, duplicados, seguridad
 ├── updater/       # version.json, descarga e instalación, receiver
 ├── ui/theme/      # Paleta oscura esmeralda/cian
 ├── ui/home/       # Escudo: botón, contadores, recientes
+├── ui/analysis/   # Analizar ahora: progreso y resultados
 ├── ui/settings/   # Listas, permitidos, actualizaciones, acerca de
 ├── MainViewModel.kt
+├── SplashActivity.kt   # Intro con video
 └── MainActivity.kt
 ```
 
