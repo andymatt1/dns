@@ -1,7 +1,7 @@
 {
-  "latestVersion": "1.4.0",
-  "latestVersionCode": 6,
-  "sha256": "337a0354d824caf5643b91b79171b3658aa3eeab16f5de1dfcf655cf61709aa5",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.4.0/escudoweb-v1.4.0.apk",
-  "changelog": "Prueba gratis de 1 hora con contador. Protección de pagos anti-fraude. Desinstalar apps sospechosas en un toque y vigilancia en tiempo real. Nuevo escáner animado."
+  "latestVersion": "1.4.1",
+  "latestVersionCode": 7,
+  "sha256": "57e29aa02b5cc2a0dc2c0d044bf76c3489910f0704c9ce34449aef3e3d8a9d2b",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.4.1/escudoweb-v1.4.1.apk",
+  "changelog": "Duplicados con un solo botón de borrado. El análisis indica qué app revisar sin etiquetarla como mala. Se retira la protección de pagos."
 }

@@ -199,8 +199,8 @@ object Analyzer {
         if (findings.isEmpty()) {
             findings += Finding(
                 Section.MALWARE, Severity.OK,
-                "Sin apps de riesgo",
-                "Se revisaron $scanned apps instaladas y ninguna combina permisos peligrosos."
+                "Todo en orden",
+                "Se revisaron $scanned apps instaladas y ninguna pide permisos inusuales."
             )
         }
         return findings
@@ -234,36 +234,41 @@ object Analyzer {
 
         return when {
             smsCount >= 2 && "android.permission.READ_CONTACTS" in perms -> Finding(
-                Section.MALWARE, Severity.HIGH,
-                "App de riesgo: $label",
-                "Envía, recibe y lee SMS además de tus contactos (patrón típico de troyanos de robo de códigos).",
+                Section.MALWARE, Severity.MED,
+                label,
+                "Tiene permisos de SMS y contactos a la vez. Si no lo usas para " +
+                    "mensajes, conviene revisar por qué los pide.",
                 pi.packageName
             )
             smsCount >= 2 -> Finding(
-                Section.MALWARE, Severity.HIGH,
-                "App de riesgo: $label",
-                "Envía y lee SMS sin una razón aparente (patrón de smishing).",
+                Section.MALWARE, Severity.MED,
+                label,
+                "Pide permisos para enviar y leer SMS. Revisa si realmente " +
+                    "necesita mensajes en esa app.",
                 pi.packageName
             )
             "android.permission.SYSTEM_ALERT_WINDOW" in perms &&
                 "android.permission.REQUEST_INSTALL_PACKAGES" in perms -> Finding(
                 Section.MALWARE, Severity.MED,
-                "App sospechosa: $label",
-                "Puede superponer ventanas encima de otras apps e instalar APKs (patrón de droppers).",
+                label,
+                "Puede superponer ventanas e instalar otras apps. Úsala solo " +
+                    "si confías en su origen.",
                 pi.packageName
             )
             pi.activities.isNullOrEmpty() &&
                 ("android.permission.RECORD_AUDIO" in perms ||
                     "android.permission.CAMERA" in perms) -> Finding(
-                Section.MALWARE, Severity.MED,
-                "App oculta: $label",
-                "No tiene pantalla propia pero pide micrófono o cámara (puede escuchar en segundo plano).",
+                Section.MALWARE, Severity.LOW,
+                label,
+                "No tiene pantalla propia pero pide micrófono o cámara. " +
+                    "Revisa si la instalaste tú.",
                 pi.packageName
             )
             (info.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 -> Finding(
                 Section.MALWARE, Severity.LOW,
-                "APK de depuración: $label",
-                "Instalada en modo debug: solo úsala si tú la compilaste.",
+                label,
+                "Instalada en modo de depuración: normalmente solo pasa con " +
+                    "apps que tú mismo compilaste.",
                 pi.packageName
             )
             else -> null
@@ -310,17 +315,19 @@ object Analyzer {
 
             if (smsCount >= 2) {
                 findings += Finding(
-                    Section.MALWARE, Severity.HIGH,
-                    "APK sospechoso: ${file.name}",
-                    "Este archivo, si se instala, pediría permisos para enviar y leer SMS."
+                    Section.MALWARE, Severity.MED,
+                    file.name,
+                    "Este archivo, si se instala, pediría permisos para enviar y leer SMS. " +
+                        "Revisa de dónde lo descargaste."
                 )
             } else if ("android.permission.SYSTEM_ALERT_WINDOW" in perms &&
                 "android.permission.REQUEST_INSTALL_PACKAGES" in perms
             ) {
                 findings += Finding(
-                    Section.MALWARE, Severity.MED,
-                    "APK de riesgo: ${file.name}",
-                    "Superpone ventanas e instala otras apps (patrón de dropper)."
+                    Section.MALWARE, Severity.LOW,
+                    file.name,
+                    "Este APK puede superponer ventanas e instalar otras apps. " +
+                        "Revisa de dónde lo descargaste."
                 )
             }
         }
@@ -585,6 +592,42 @@ object Analyzer {
             }
             _state.value = _state.value.copy(
                 dupeGroups = _state.value.dupeGroups - group
+            )
+        }
+    }
+
+    /** Borra todas las copias duplicadas de una sola vez (un botón). */
+    fun deleteAllDupes() {
+        val groups = _state.value.dupeGroups
+        if (groups.isEmpty()) return
+        val context = appContext ?: return
+        val total = groups.sumOf { it.size * (it.paths.size - 1) }
+        scope.launch {
+            val paths = mutableListOf<String>()
+            for (group in groups) {
+                if (cancelled.get()) break
+                for (path in group.paths.drop(1)) {
+                    runCatching {
+                        val file = File(path)
+                        if (file.exists()) {
+                            paths += path
+                            file.delete()
+                        }
+                    }
+                }
+            }
+            runCatching {
+                android.media.MediaScannerConnection.scanFile(
+                    context, paths.toTypedArray(), null, null
+                )
+            }
+            _state.value = _state.value.copy(
+                dupeGroups = emptyList(),
+                findings = _state.value.findings + Finding(
+                    Section.DUPES, Severity.OK,
+                    "Duplicados eliminados",
+                    "Se liberaron ${total / (1024 * 1024)} MB en un solo paso."
+                )
             )
         }
     }

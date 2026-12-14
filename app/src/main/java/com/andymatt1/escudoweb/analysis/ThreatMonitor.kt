@@ -88,7 +88,7 @@ class ThreatMonitor : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("EscudoWeb detectó una app de riesgo")
+            .setContentTitle("EscudoWeb: revisa esta app")
             .setContentText(finding.title)
             .setStyle(
                 NotificationCompat.BigTextStyle()

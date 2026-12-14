@@ -114,10 +114,6 @@ class DnsVpnService : VpnService() {
         running = true
         _isRunning.value = true
 
-        // Todo junto: anti-anuncios + anti-phishing/malware en DNS +
-        // vigilancia de pagos (estilo ESET) se activan de una sola vez.
-        runCatching { com.andymatt1.escudoweb.protection.PaymentGuard.start(this) }
-
         readerThread = Thread({
             val input = FileInputStream(descriptor.fileDescriptor)
             val output = FileOutputStream(descriptor.fileDescriptor)
@@ -258,7 +254,6 @@ class DnsVpnService : VpnService() {
     override fun onDestroy() {
         running = false
         cleanup()
-        runCatching { com.andymatt1.escudoweb.protection.PaymentGuard.stop() }
         workers.shutdownNow()
         super.onDestroy()
     }

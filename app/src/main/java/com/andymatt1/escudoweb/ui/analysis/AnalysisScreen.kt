@@ -132,7 +132,7 @@ fun AnalysisScreen() {
                     color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Malware · basura · duplicados · permisos",
+                    "Apps y archivos · basura · duplicados · permisos",
                     color = TextSecondary, fontSize = 12.sp
                 )
             }
@@ -247,17 +247,18 @@ fun AnalysisScreen() {
         if (!state.running && state.findings.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SummaryCard(
-                    value = state.count(Analyzer.Severity.HIGH).toString(),
-                    label = "Peligros",
+                    value = (state.count(Analyzer.Severity.HIGH) +
+                        state.count(Analyzer.Severity.MED)).toString(),
+                    label = "Revisar",
                     icon = Icons.Rounded.Warning,
-                    color = DangerRed,
+                    color = WarnOrange,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryCard(
-                    value = state.count(Analyzer.Severity.MED).toString(),
-                    label = "Riesgos",
+                    value = state.count(Analyzer.Severity.LOW).toString(),
+                    label = "Avisos",
                     icon = Icons.Rounded.Security,
-                    color = WarnOrange,
+                    color = WarnYellow,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryCard(
@@ -279,10 +280,10 @@ fun AnalysisScreen() {
             val malware = state.findings.filter { it.section == Analyzer.Section.MALWARE }
             if (malware.isNotEmpty()) {
                 SectionCard(
-                    title = "Malware y apps de riesgo",
-                    subtitle = "Acciones de un toque",
+                    title = "Apps y archivos para revisar",
+                    subtitle = "Señalamos qué comprobar; la decisión es tuya",
                     icon = Icons.Rounded.Warning,
-                    accent = DangerRed,
+                    accent = WarnOrange,
                     count = malware.size
                 ) {
                     malware.forEach { FindingRow(it) }
@@ -354,18 +355,37 @@ fun AnalysisScreen() {
             if (state.dupeGroups.isNotEmpty()) {
                 SectionCard(
                     title = "Archivos duplicados",
-                    subtitle = "Conserva una copia, borra el resto",
+                    subtitle = "Se conserva siempre la primera copia",
                     icon = Icons.Rounded.Analytics,
                     accent = PurpleSoft,
                     count = state.dupeGroups.size
                 ) {
-                    state.dupeGroups.take(15).forEach { group ->
+                    Text(
+                        "${state.dupeGroups.size} grupos repetidos · " +
+                            "${formatBytes(state.dupeBytes)} recuperables",
+                        color = TextSecondary, fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    state.dupeGroups.take(10).forEach { group ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .background(PurpleSoft.copy(alpha = 0.18f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    group.paths.size.toString(),
+                                    color = PurpleSoft, fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     group.paths.first().substringAfterLast('/'),
@@ -377,19 +397,32 @@ fun AnalysisScreen() {
                                     color = TextSecondary, fontSize = 11.sp
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = { Analyzer.deleteDupeCopies(group) },
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("Borrar copias", color = DangerRed, fontSize = 12.sp)
-                            }
                         }
                     }
-                    if (state.dupeGroups.size > 15) {
+                    if (state.dupeGroups.size > 10) {
                         Text(
-                            "…y ${state.dupeGroups.size - 15} grupos más",
+                            "…y ${state.dupeGroups.size - 10} grupos más",
                             color = TextSecondary, fontSize = 12.sp
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    // Un solo botón: borra todas las copias de una vez.
+                    Button(
+                        onClick = { Analyzer.deleteAllDupes() },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PurpleSoft)
+                    ) {
+                        Icon(
+                            Icons.Rounded.DeleteSweep, null,
+                            tint = Color(0xFF04121B), modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Borrar todos · ${formatBytes(state.dupeBytes)}",
+                            color = Color(0xFF04121B),
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -449,15 +482,15 @@ fun AnalysisScreen() {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Busca apps con comportamiento de troyano, archivos basura, " +
-                            "duplicados y permisos peligrosos.\n\nTodo se analiza en tu " +
-                            "teléfono: nada se envía a internet.",
+                        "Revisa qué apps piden permisos inusuales, encuentra " +
+                            "archivos basura, duplicados y permisos llamativos.\n\n" +
+                            "Todo se analiza en tu teléfono: nada se envía a internet.",
                         color = TextSecondary, fontSize = 13.sp,
                         lineHeight = 20.sp, textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Malware", DangerRed)
+                        Pill("Apps", WarnOrange)
                         Pill("Basura", AccentCyan)
                         Pill("Duplicados", PurpleSoft)
                         Pill("Permisos", ShieldGreen)

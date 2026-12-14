@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.sp
 import com.andymatt1.escudoweb.MainViewModel
 import com.andymatt1.escudoweb.data.StatsStore
 import com.andymatt1.escudoweb.license.LicenseManager
-import com.andymatt1.escudoweb.protection.PaymentGuard
 import com.andymatt1.escudoweb.ui.common.ActivationCard
 import com.andymatt1.escudoweb.ui.theme.AccentCyan
 import com.andymatt1.escudoweb.ui.theme.BgCard
@@ -260,7 +259,6 @@ private fun Header(checking: Boolean, onRefresh: () -> Unit) {
 @Composable
 private fun ProtectionsPanel() {
     val context = LocalContext.current
-    val status = remember { PaymentGuard.status(context) }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = BgSurface),
@@ -296,30 +294,6 @@ private fun ProtectionsPanel() {
             ProtectionRow(
                 "Anti-rastreo", "Analíticas y trackers fuera de tu red", PurpleSoft
             )
-            ProtectionRow(
-                "Protección de pagos", "Vigilancia anti-fraude mientras pagas", WarnYellow
-            )
-
-            if (status.enabled && !status.usageAccess) {
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { PaymentGuard.openUsageSettings(context) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        "Dar acceso para proteger pagos",
-                        color = WarnYellow, fontSize = 12.5.sp
-                    )
-                }
-            } else if (status.overlayCount > 0) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "⚠ ${status.overlayCount} app(s) pueden dibujar encima de otras. " +
-                        "Revísalas si vas a pagar.",
-                    color = WarnYellow, fontSize = 12.sp, lineHeight = 17.sp
-                )
-            }
         }
     }
 }
