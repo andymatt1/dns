@@ -67,6 +67,12 @@ object BlocklistManager {
 
     private val lock = Any()
 
+    /**
+     * Versión del formato de la lista guardada. Si cambia (parser corregido),
+     * la lista descargada por una versión anterior se re-descarga sola.
+     */
+    private const val LIST_SCHEMA = 2
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val client = OkHttpClient.Builder()
@@ -99,9 +105,16 @@ object BlocklistManager {
             )
         }
 
-        // Si tiene más de 24 h, actualizar en segundo plano (si está permitido).
-        if (StatsStore.autoUpdateLists() &&
-            System.currentTimeMillis() - StatsStore.lastListUpdate() > UPDATE_INTERVAL_MS
+        // El formato del parser cambió (1.6.2): la lista guardada por una
+        // versión vieja puede traer dominios de más (p. ej. youtube.com
+        // extraído de una regla con ruta) → se re-descarga de inmediato.
+        val schemaOutdated = StatsStore.listSchema() != LIST_SCHEMA
+        if (schemaOutdated) StatsStore.setListSchema(LIST_SCHEMA)
+
+        // Si tiene más de 6 h o el formato cambió, actualizar en segundo
+        // plano (si está permitido).
+        if (schemaOutdated || (StatsStore.autoUpdateLists() &&
+                System.currentTimeMillis() - StatsStore.lastListUpdate() > UPDATE_INTERVAL_MS)
         ) {
             val appContext = context.applicationContext
             scope.launch {
@@ -190,10 +203,12 @@ object BlocklistManager {
 
         // 1) Listas descargadas (con emparejamiento por sufijo: sub.ads.x.com
         //    se bloquea si "x.com" o "ads.x.com" está en la lista).
+        //    Red de seguridad: un dominio esencial nunca se bloquea entero,
+        //    aunque alguna lista lo traiga por error.
         val set = domains
         candidate = d
         while (true) {
-            if (set.contains(candidate)) return true
+            if (set.contains(candidate) && !ESSENTIAL_DOMAINS.contains(candidate)) return true
             val dot = candidate.indexOf('.')
             if (dot < 0) break
             candidate = candidate.substring(dot + 1)
@@ -207,6 +222,27 @@ object BlocklistManager {
     }
 
     /**
+     * Dominios esenciales que jamás se bloquean enteros (servicios,
+     * actualizaciones y licencias de la app). Sus subdominios de anuncios
+     * (ads.youtube.com, analytics.facebook.com…) sí se siguen bloqueando.
+     */
+    private val ESSENTIAL_DOMAINS = setOf(
+        // Infraestructura de la app (actualizaciones + licencias)
+        "github.com", "githubusercontent.com", "github.io", "supabase.co",
+        // Google / YouTube
+        "google.com", "googleapis.com", "gstatic.com", "googleusercontent.com",
+        "youtube.com", "googlevideo.com", "ytimg.com", "ggpht.com",
+        "scholar.google.com",
+        // Redes sociales principales
+        "facebook.com", "instagram.com", "whatsapp.com", "twitter.com", "x.com",
+        "tiktok.com", "telegram.org",
+        // Compras, sistemas y navegadores
+        "amazon.com", "microsoft.com", "apple.com", "icloud.com",
+        "cloudflare.com", "wikipedia.org", "mozilla.org", "netflix.com",
+        "adobe.com"
+    )
+
+    /**
      * Etiquetas de subdominio que siempre indican anuncio/rastreo moderno
      * (banners, pop-ups, píxeles, redes de anuncios y telemetría).
      */
@@ -216,6 +252,11 @@ object BlocklistManager {
         "advert", "adverts", "advertising", "adclick", "adexchange",
         // banners y ventanas emergentes
         "banner", "banners", "bannerads", "popup", "popups", "popunder", "popunders",
+        // anuncios patrocinados y afiliados (contenido patrocinado, enlaces
+        // de afiliado y secciones de "sponsor" dentro de páginas y apps)
+        "sponsor", "sponsors", "sponsored", "sponsorize", "patrocinado",
+        "affiliate", "affiliates", "affiliation", "adpartner", "partnerads",
+        "paid", "promo", "promos", "promoted",
         // rastreo y medición
         "track", "tracker", "tracking", "trackers", "analytics", "telemetry",
         "metrics", "pixel", "pixels", "beacon", "remarketing", "conversion",

@@ -116,6 +116,13 @@ object StatsStore {
         prefs.edit().putInt("weekly_baseline", value).apply()
     }
 
+    /** Versión del formato de la lista guardada (ver BlocklistManager). */
+    fun listSchema(): Int = prefs.getInt("list_schema", 1)
+
+    fun setListSchema(value: Int) {
+        prefs.edit().putInt("list_schema", value).apply()
+    }
+
     fun autoUpdateLists(): Boolean = prefs.getBoolean("auto_update_lists", true)
 
     fun setAutoUpdateLists(enabled: Boolean) {

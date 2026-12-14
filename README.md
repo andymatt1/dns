@@ -35,8 +35,11 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
 - **Bloqueo agresivo**: 9 fuentes de listas (AdAway, StevenBlack, AdGuard,
   EasyList, EasyPrivacy, Peter Lowe, someonewhocares, URLhaus y Phishing
   Database) + heurística propia que reconoce banners, pop-ups, píxeles,
-  telemetría y redes de anuncios modernas, con emparejamiento por sufijo
-  (bloquea `sub.ads.ejemplo.com` si la lista trae `ejemplo.com`).
+  telemetría, **anuncios patrocinados y enlaces de afiliado**, con
+  emparejamiento por sufijo (bloquea `sub.ads.ejemplo.com` si la lista
+  trae `ejemplo.com`). Las reglas con ruta (p. ej. `||youtube.com/pagead/`)
+  nunca rompen el dominio entero, y una lista de dominios esenciales
+  (YouTube, Google, X, GitHub…) jamás se bloquea al completo.
 - **Se actualiza solo al encender el escudo**: las listas se refrescan
   automáticamente cada vez que activas la protección.
 - **Funciona en cualquier dispositivo**: celular, tablet y Android TV /

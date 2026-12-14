@@ -1,9 +1,9 @@
 {
-  "latestVersion": "1.6.1",
-  "latestVersionCode": 11,
-  "sha256": "7c3c95fedc122dcc930dc6ae15be7a218f3691af1fca5da493042d534a95a8a8",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.1/escudoweb-v1.6.1.apk",
-  "changelog": "Bloqueo agresivo de anuncios modernos, listas que se actualizan al encender el escudo, interfaz compacta en celular/tablet/Android TV y crédito Creado por Nebulosa Mod en Ajustes.",
+  "latestVersion": "1.6.2",
+  "latestVersionCode": 12,
+  "sha256": "2f69c4d1637055e0e4b6d55f40ac7019462d11e4bb1e46a7afe3ae5e6433b81d",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.2/escudoweb-v1.6.2.apk",
+  "changelog": "Corrección: el bloqueo agresivo ya no interrumpe YouTube ni Google. Dominios esenciales protegidos, anuncios patrocinados y afiliados bloqueados.",
   "forceUpdate": true,
-  "forceMessage": "Versión nueva con bloqueo de anuncios mejorado. Actualiza para seguir usando EscudoWeb."
+  "forceMessage": "Corrección importante: se arregló la pausa de YouTube. Actualiza ahora para seguir usando EscudoWeb."
 }
