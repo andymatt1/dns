@@ -193,6 +193,17 @@ object BlocklistManager {
         val d = domain.lowercase().trim('.')
         if (d.isEmpty()) return false
 
+        // 0) Servicios de streaming/pago: jamás se tocan. Sus dominios son
+        //    necesarios para abrir la app (API, DRM, inicio de sesión) y su
+        //    publicidad va dentro del vídeo, así que no se pierde nada.
+        var probe = d
+        while (true) {
+            if (PROTECTED_SERVICES.contains(probe)) return false
+            val dot = probe.indexOf('.')
+            if (dot < 0) break
+            probe = probe.substring(dot + 1)
+        }
+
         var candidate = d
         while (true) {
             if (StatsStore.isWhitelisted(candidate)) return false
@@ -220,6 +231,24 @@ object BlocklistManager {
         }
         return false
     }
+
+    /**
+     * Servicios de streaming y música de pago que NUNCA se bloquean, ni
+     * por listas ni por etiquetas agresivas. Si sus APIs, DRM o inicio de
+     * sesión fallan, la app dice "sin conexión" (p. ej. HBO/Max). Su
+     * publicidad va dentro del vídeo: por DNS no se podía quitar de todas
+     * formas, así que no se pierde bloqueo alguno.
+     */
+    private val PROTECTED_SERVICES = setOf(
+        // HBO / Max (telegraph.prd.api, matrix.hbo.com, events…)
+        "hbo.com", "hbomax.com", "hbonow.com", "hbogo.com", "max.com",
+        "discomax.com", "warnermedia.com",
+        // Otros streaming y música de pago
+        "netflix.com", "disney.com", "disneyplus.com", "hulu.com",
+        "paramountplus.com", "cbs.com", "primevideo.com", "appletv.com",
+        "spotify.com", "twitch.tv", "crunchyroll.com", "dazn.com",
+        "peacocktv.com", "plex.tv"
+    )
 
     /**
      * Dominios esenciales que jamás se bloquean enteros (servicios,

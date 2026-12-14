@@ -39,7 +39,10 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
   emparejamiento por sufijo (bloquea `sub.ads.ejemplo.com` si la lista
   trae `ejemplo.com`). Las reglas con ruta (p. ej. `||youtube.com/pagead/`)
   nunca rompen el dominio entero, y una lista de dominios esenciales
-  (YouTube, Google, X, GitHub…) jamás se bloquea al completo.
+  (YouTube, Google, X, GitHub…) jamás se bloquea al completo. Los
+  servicios de streaming de pago (HBO/Max, Netflix, Disney+, Spotify…)
+  están protegidos al 100%: sus APIs, DRM e inicio de sesión nunca se
+  bloquean, así la app nunca dice "sin conexión".
 - **Se actualiza solo al encender el escudo**: las listas se refrescan
   automáticamente cada vez que activas la protección.
 - **Funciona en cualquier dispositivo**: celular, tablet y Android TV /

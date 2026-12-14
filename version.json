@@ -1,9 +1,9 @@
 {
-  "latestVersion": "1.6.2",
-  "latestVersionCode": 12,
-  "sha256": "2f69c4d1637055e0e4b6d55f40ac7019462d11e4bb1e46a7afe3ae5e6433b81d",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.2/escudoweb-v1.6.2.apk",
-  "changelog": "Corrección: el bloqueo agresivo ya no interrumpe YouTube ni Google. Dominios esenciales protegidos, anuncios patrocinados y afiliados bloqueados.",
+  "latestVersion": "1.6.3",
+  "latestVersionCode": 13,
+  "sha256": "8e489208ea054ff9d2ee8dd273fb1512a7cc25d30be28f5d7ad5bb0462cfbf3b",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.3/escudoweb-v1.6.3.apk",
+  "changelog": "Corrección: HBO/Max y apps de streaming ya no dicen 'sin conexión'. Servicios de streaming protegidos; el bloqueo de anuncios no cambia.",
   "forceUpdate": true,
-  "forceMessage": "Corrección importante: se arregló la pausa de YouTube. Actualiza ahora para seguir usando EscudoWeb."
+  "forceMessage": "Corrección importante: arreglado el error de conexión en HBO Max y otras apps. Actualiza ahora."
 }
