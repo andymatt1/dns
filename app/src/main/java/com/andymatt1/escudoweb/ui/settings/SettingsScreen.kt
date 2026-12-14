@@ -188,6 +188,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
             }
         }
 
+        // ---------------- Guía YouTube sin patrocinios ----------------
+        YouTubeGuideCard()
+
         // ---------------- Creador ----------------
         CreatorCard()
 
@@ -263,6 +266,92 @@ private fun CreatorCard() {
                 Text("Canal", color = AccentCyan, fontSize = 12.5.sp)
             }
         }
+    }
+}
+
+/**
+ * Guía para ver YouTube sin anuncios ni patrocinios. Los patrocinios
+ * llegan desde el mismo servidor que los vídeos (por DNS no se pueden
+ * quitar sin romper YouTube): la solución real es usar un reproductor
+ * que sí los elimine. Estas dos opciones son gratuitas y de código
+ * abierto.
+ */
+@Composable
+private fun YouTubeGuideCard() {
+    val context = LocalContext.current
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = BgSurface),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(Color(0xFFFF5F5F).copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("▶", color = Color(0xFFFF5F5F), fontSize = 15.sp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "YouTube sin patrocinios",
+                        color = TextPrimary, fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Los patrocinios vienen del mismo servidor que los vídeos: " +
+                            "ningún bloqueador DNS los quita. Con estas apps sí:",
+                        color = TextSecondary, fontSize = 11.5.sp, lineHeight = 16.sp
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        openUrl(context, "https://newpipe.net")
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        "📱 NewPipe\n(sin anuncios + salta patrocinios)",
+                        color = TextPrimary, fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        openUrl(context, "https://revanced.app")
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        "🎬 ReVanced\n(YouTube parcheado)",
+                        color = TextPrimary, fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }
 

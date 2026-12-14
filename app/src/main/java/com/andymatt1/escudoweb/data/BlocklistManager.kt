@@ -205,6 +205,11 @@ object BlocklistManager {
         }
 
         var candidate = d
+
+        // 0b) YouTube: endpoints de publicidad/estadísticas de la app
+        //     (máximo esfuerzo DNS: lo que SÍ se puede cortar sin romper
+        //     el vídeo, porque el resto viene de youtube.com directo).
+        if (YOUTUBE_AD_HOSTS.contains(d)) return true
         while (true) {
             if (StatsStore.isWhitelisted(candidate)) return false
             val dot = candidate.indexOf('.')
@@ -248,6 +253,19 @@ object BlocklistManager {
         "paramountplus.com", "cbs.com", "primevideo.com", "appletv.com",
         "spotify.com", "twitch.tv", "crunchyroll.com", "dazn.com",
         "peacocktv.com", "plex.tv"
+    )
+
+    /**
+     * Hosts de publicidad/estadísticas de la app de YouTube: son dominios
+     * propios de anuncios (no sirven para ver vídeos), así que se cortan
+     * sin romper el reproductor. Lo demás (anuncios en el feed o dentro
+     * del vídeo) viene de youtube.com/googlevideo.com directo: por DNS no
+     * se puede distinguir de un vídeo normal.
+     */
+    private val YOUTUBE_AD_HOSTS = setOf(
+        "s.youtube.com", "s2.youtube.com", "pagead.youtube.com",
+        "ad.youtube.com", "ads.youtube.com", "adserver.youtube.com",
+        "adservice.youtube.com", "metrics.youtube.com", "analytics.youtube.com"
     )
 
     /**

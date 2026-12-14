@@ -1,9 +1,9 @@
 {
-  "latestVersion": "1.6.3",
-  "latestVersionCode": 13,
-  "sha256": "8e489208ea054ff9d2ee8dd273fb1512a7cc25d30be28f5d7ad5bb0462cfbf3b",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.3/escudoweb-v1.6.3.apk",
-  "changelog": "Corrección: HBO/Max y apps de streaming ya no dicen 'sin conexión'. Servicios de streaming protegidos; el bloqueo de anuncios no cambia.",
+  "latestVersion": "1.6.4",
+  "latestVersionCode": 14,
+  "sha256": "c93cb4d57b2c56ee754c9ed5149c14c3bbaeb06b8d765bafc7004823d86860ab",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.6.4/escudoweb-v1.6.4.apk",
+  "changelog": "Máximo esfuerzo DNS contra YouTube (hosts de publicidad de la app) + guía en Ajustes para YouTube sin anuncios ni patrocinios (NewPipe / ReVanced).",
   "forceUpdate": true,
-  "forceMessage": "Corrección importante: arreglado el error de conexión en HBO Max y otras apps. Actualiza ahora."
+  "forceMessage": "Actualización con mejor bloqueo en YouTube y una guía nueva en Ajustes. Actualiza para seguirla usando."
 }
