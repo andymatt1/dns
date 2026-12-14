@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EscudoWeb</string>
+    <string name="vpn_notification_title">EscudoWeb activo</string>
+    <string name="vpn_notification_text">Bloqueando anuncios y rastreadores…</string>
+</resources>

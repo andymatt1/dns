@@ -1,0 +1,97 @@
+# EscudoWeb 🛡️
+
+Aplicación Android nativa (Kotlin + Jetpack Compose) que **bloquea anuncios y
+rastreadores en todo el dispositivo** mediante una VPN local de solo-DNS.
+Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
+(EasyList / AdGuard DNS), sin depender de ellas ni copiar su código.
+
+## Cómo funciona
+
+1. Al activar el **escudo**, EscudoWeb levanta una `VpnService` con una única
+   ruta hacia una IP ficticia (`10.0.0.3`) usada como servidor DNS del sistema.
+2. Cada consulta DNS del teléfono llega a la app: si el dominio está en la
+   lista se responde `0.0.0.0` (bloqueado); si no, se reenvía a `1.1.1.1` o
+   `8.8.8.8`.
+3. **El resto del tráfico no pasa por la VPN**: no hay captura, no hay
+   servidores externos y no se pierde velocidad. Nada de tu navegación sale
+   del teléfono.
+
+## Características
+
+- **Interruptor ON/OFF** animado con halo, activación con un toque.
+- **Listas de bloqueo**: AdAway + StevenBlack hosts + AdGuard DNS filter
+  (se descargan y fusionan cada 24 h) con lista integrada de respaldo
+  offline (incluye dominios de anuncios de YouTube/Google y redes comunes).
+- **Estadísticas**: total de bloqueos, dominios en lista, antigüedad de las
+  listas y registro de dominios bloqueados recientemente.
+- **Lista blanca**: permite dominios concretos que no deben bloquearse.
+- **Aviso de DNS privado**: detecta si tienes un hostname DNS privado activo
+  (AdGuard DNS, NextDNS…) que anularía el filtro.
+- **Auto-actualización de la app** (mismo modelo que Radio Nebulosa):
+  Ajustes → *Buscar actualizaciones* lee `version.json`, descarga el APK con
+  progreso, verifica SHA-256 y lo instala vía `FileProvider`.
+
+## Limitaciones honestas
+
+- En **navegadores web** bloquea muy bien (los anuncios vienen de dominios
+  publicitarios independientes).
+- En la **app de YouTube** el bloqueo es **parcial**: los anuncios del video
+  se sirven desde los mismos dominios que el contenido, así que no se pueden
+  cortar por DNS sin romper el reproductor. Los anuncios de display/banners
+  de Google sí se cortan.
+- Apps con *DoH propio* (Firefox, Chrome con DNS seguro forzado) o con
+  DNS fijo pueden saltarse el filtro; por eso la app avisa si detecta
+  DNS privado.
+
+## Compilar el APK
+
+```bash
+# Requisitos: JDK 17+, Android SDK (platform 36, build-tools 36.0.0)
+./gradlew assembleDebug     # APK de depuración
+./gradlew assembleRelease    # APK de release sin firmar
+```
+
+El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
+
+Para firmar:
+
+```bash
+apksigner sign --ks mi-keystore.jks \
+  app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+## Publicar una actualización
+
+1. Compila el release y súbelo a un **Release** de GitHub.
+2. Edita [`version.json`](version.json) en la rama `main` con la versión,
+   la URL del APK y el SHA-256 (`sha256sum mi.apk`).
+3. Sube `versionCode` / `versionName` en `app/build.gradle.kts`.
+
+## Permisos
+
+| Permiso | Uso |
+| --- | --- |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Descarga de listas y auto-actualización |
+| `POST_NOTIFICATIONS` | Reservado para avisos de actualización |
+| `REQUEST_INSTALL_PACKAGES` | Instalar el APK de actualización |
+| `BIND_VPN_SERVICE` (servicio) | Filtro DNS local (sin tráfico remoto) |
+
+## Estructura
+
+```
+app/src/main/java/com/andymatt1/escudoweb/
+├── data/          # StatsStore (estadísticas/lista blanca) + BlocklistManager
+├── vpn/           # DnsVpnService + utilidades de paquetes DNS
+├── updater/       # version.json, descarga e instalación, receiver
+├── ui/theme/      # Paleta oscura esmeralda/cian
+├── ui/home/       # Escudo: botón, contadores, recientes
+├── ui/settings/   # Listas, permitidos, actualizaciones, acerca de
+├── MainViewModel.kt
+└── MainActivity.kt
+```
+
+## Licencia y marca
+
+EscudoWeb es un proyecto independiente. No está afiliado a Adblock, Inc. ni
+usa su código, nombre o recursos. Usa listas de filtros públicas bajo sus
+propios términos (AdAway, StevenBlack, AdGuard).
