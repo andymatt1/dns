@@ -10,5 +10,11 @@ data class UpdateInfo(
     @SerialName("latestVersionCode") val latestVersionCode: Int = 0,
     @SerialName("sha256") val sha256: String = "",
     @SerialName("apkUrl") val apkUrl: String = "",
-    @SerialName("changelog") val changelog: String = ""
+    @SerialName("changelog") val changelog: String = "",
+    /**
+     * Actualización obligatoria: al abrir la app aparece un diálogo que
+     * no se puede cerrar hasta instalar la versión nueva.
+     */
+    @SerialName("forceUpdate") val forceUpdate: Boolean = false,
+    @SerialName("forceMessage") val forceMessage: String = ""
 )

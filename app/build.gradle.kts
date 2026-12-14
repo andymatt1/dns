@@ -21,8 +21,8 @@ android {
         applicationId = "com.andymatt1.escudoweb"
         minSdk = 23
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.5.0"
+        versionCode = 9
+        versionName = "1.5.1"
 
         vectorDrawables {
             useSupportLibrary = true

@@ -83,6 +83,25 @@ object UpdateManager {
         }
     }
 
+    @Volatile
+    private var checkedOnStart = false
+
+    /**
+     * Chequeo automático, una sola vez, al abrir la app.
+     * Es lo que dispara la actualización obligatoria (forceUpdate).
+     */
+    fun checkOnStart(context: Context) {
+        if (checkedOnStart) return
+        checkedOnStart = true
+        checkForUpdates(context)
+    }
+
+    /** true = hay una actualización obligatoria pendiente de instalar. */
+    fun forceRequired(): Boolean {
+        val state = _state.value
+        return state.updateAvailable && state.info?.forceUpdate == true
+    }
+
     fun downloadAndInstall(context: Context) {
         val info = _state.value.info
         if (info == null || info.apkUrl.isBlank() || _state.value.isDownloading) return

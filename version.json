@@ -1,7 +1,9 @@
 {
-  "latestVersion": "1.5.0",
-  "latestVersionCode": 8,
-  "sha256": "a40e93a143309859af0bc74ae2d84d6bece08a632efef9de268f1011be5f8b1e",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.5.0/escudoweb-v1.5.0.apk",
-  "changelog": "Blindaje anti-copia: APK firmada con certificado propio, código ofuscado, detector de APK modificada y re-validación de licencia en cada arranque."
+  "latestVersion": "1.5.1",
+  "latestVersionCode": 9,
+  "sha256": "169df2eee8d955e5b704fb4fe263ce1d39d3150cd8789de99e7770adcf30ef46",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.5.1/escudoweb-v1.5.1.apk",
+  "changelog": "Actualización obligatoria y registro anti-duplicado de la prueba gratis.",
+  "forceUpdate": true,
+  "forceMessage": "Hay una versión nueva con correcciones importantes y protección contra el uso repetido de la prueba gratis. Actualiza para seguir usando EscudoWeb."
 }

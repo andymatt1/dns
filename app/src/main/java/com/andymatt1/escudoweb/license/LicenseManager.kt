@@ -99,15 +99,48 @@ object LicenseManager {
         _devices.value = prefs.getInt("devices", 0)
         _maxDevices.value = prefs.getInt("max", 2)
 
-        // La prueba empieza en el primer arranque de la app.
+        // La prueba empieza en el primer arranque de la app, y solo una vez
+        // por dispositivo: el registro sobrevive a "borrar datos" y a
+        // reinstalar (ver TrialRegistry).
         var start = prefs.getLong("trial_start", 0L)
         if (start == 0L) {
-            start = System.currentTimeMillis()
-            prefs.edit().putLong("trial_start", start).apply()
+            if (TrialRegistry.usedLocally(app)) {
+                // Este dispositivo ya consumió su prueba gratis: sin otra.
+                prefs.edit().putBoolean("trial_registered", true).apply()
+                start = 0L
+            } else {
+                start = System.currentTimeMillis()
+                prefs.edit()
+                    .putLong("trial_start", start)
+                    .putBoolean("trial_registered", true)
+                    .apply()
+                TrialRegistry.markUsed(app)
+                confirmTrialWithServer(app)
+            }
         }
-        _trialEndsAt.value = start + TRIAL_MS
+        _trialEndsAt.value = if (start > 0L) start + TRIAL_MS else 0L
         refreshTrial()
         startTicker()
+    }
+
+    /**
+     * Confirma el registro de la prueba en Supabase (best effort).
+     *
+     * Si el servidor ya tenía este dispositivo (otra instalación previa),
+     * se corta la prueba que acaba de arrancar.
+     */
+    private fun confirmTrialWithServer(context: Context) {
+        tickerScope.launch {
+            val alreadyUsed = runCatching {
+                TrialRegistry.confirm(context)
+            }.getOrNull()
+
+            if (alreadyUsed == true) {
+                prefs.edit().remove("trial_start").apply()
+                _trialEndsAt.value = 0L
+                refreshTrial()
+            }
+        }
     }
 
     /** Recalcula el estado de la prueba a partir del reloj del sistema. */

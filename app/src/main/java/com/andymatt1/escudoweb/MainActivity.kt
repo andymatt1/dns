@@ -35,11 +35,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.andymatt1.escudoweb.ui.analysis.AnalysisScreen
-import kotlinx.coroutines.launch
+import com.andymatt1.escudoweb.ui.common.ForceUpdateDialog
 import com.andymatt1.escudoweb.ui.home.HomeScreen
 import com.andymatt1.escudoweb.ui.settings.SettingsScreen
 import com.andymatt1.escudoweb.ui.theme.BgDeep
 import com.andymatt1.escudoweb.ui.theme.EscudoWebTheme
+import com.andymatt1.escudoweb.updater.UpdateManager
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +90,11 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
     val background = Brush.verticalGradient(
         colors = listOf(BgDeep, androidx.compose.ui.graphics.Color(0xFF08142E), BgDeep)
     )
+
+    // Al abrir la app: consulta version.json una vez (dispara forceUpdate).
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        UpdateManager.checkOnStart(context)
+    }
 
     Scaffold(
         containerColor = BgDeep,
@@ -142,4 +149,7 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
             }
         }
     }
+
+    // Actualización obligatoria: bloquea la app hasta instalar la nueva.
+    ForceUpdateDialog()
 }
