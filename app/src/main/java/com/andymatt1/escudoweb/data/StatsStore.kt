@@ -2,6 +2,11 @@ package com.andymatt1.escudoweb.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +21,10 @@ object StatsStore {
 
     private const val PREFS = "escudoweb_stats"
     private const val MAX_RECENT = 60
+    // Frecuencia de persistencia automática (ms). 30 s reducen I/O innecesario.
+    private const val FLUSH_EVERY_MS = 30_000L
+    // Cantidad de bloqueos después de los que se forcea un persiste.
+    private const val FLUSH_EVERY_BLOCKS = 50
 
     private lateinit var prefs: SharedPreferences
 
@@ -37,6 +46,15 @@ object StatsStore {
     @Volatile
     private var dirtyRecent = false
 
+    // Contadores locales (solo en memoria) entre persiste.
+    @Volatile
+    private var localBlockCounter = 0
+
+    private var flushJob: Job? = null
+    private var timerJob: Job? = null
+
+    private val scope = CoroutineScope(Dispatchers.IO)
+
     @Synchronized
     fun init(context: Context) {
         if (::prefs.isInitialized) return
@@ -57,20 +75,49 @@ object StatsStore {
         whitelistSet = prefs.getStringSet("whitelist", emptySet())?.toSet() ?: emptySet()
         _whitelist.value = whitelistSet
         _autoUpdate.value = prefs.getBoolean("auto_update_lists", true)
+
+        // Reiniciamos el contador local y programamos la persistencia periódica.
+        localBlockCounter = 0
+        schedulePeriodicFlush()
+    }
+
+    /** Programa un job que fuerza persistencia cada FLUSH_EVERY_MS. */
+    private fun schedulePeriodicFlush() {
+        timerJob?.cancel()
+        timerJob = scope.launch(Dispatchers.IO) {
+            while (true) {
+                delay(FLUSH_EVERY_MS)
+                forcePersist()
+            }
+        }
+    }
+
+    /** Fuerza la persistencia actual del total y el recent (llena el recent si cambió). */
+    @Synchronized
+    fun forcePersist() {
+        if (!::prefs.isInitialized) return
+        // Persistir total acumulado.
+        prefs.edit().putInt("blocked_total", _blockedTotal.value).apply()
+        // Persistir recent si hay novedades.
+        if (dirtyRecent) {
+            dirtyRecent = false
+            val encoded = _recent.value.joinToString("\n") { "${it.domain}|${it.timestamp}" }
+            prefs.edit().putString("recent", encoded).apply()
+        }
     }
 
     /** La VPN llama a esto desde su hilo de red por cada anuncio bloqueado. */
+    @Synchronized
     fun recordBlocked(domain: String) {
         _blockedTotal.value += 1
+        localBlockCounter += 1
         _recent.value = (listOf(BlockedEntry(domain, System.currentTimeMillis())) + _recent.value)
             .take(MAX_RECENT)
 
-        // Persistir de forma barata: el total en cada bloqueo (apply es asíncrono)
-        // y la lista reciente solo cuando hay novedades acumuladas.
-        prefs.edit().putInt("blocked_total", _blockedTotal.value).apply()
-        if (!dirtyRecent) {
-            dirtyRecent = true
-            // Se guardará en el siguiente bloqueo o al consultar la UI.
+        // Persistir periódicamente: cada FLUSH_EVERY_BLOCKS bloqueos.
+        if (localBlockCounter >= FLUSH_EVERY_BLOCKS) {
+            localBlockCounter = 0
+            forcePersist()
         }
     }
 
@@ -80,6 +127,44 @@ object StatsStore {
         dirtyRecent = false
         val encoded = _recent.value.joinToString("\n") { "${it.domain}|${it.timestamp}" }
         prefs.edit().putString("recent", encoded).apply()
+    }
+
+    /** Reinicia el contador de bloqueos (útil al reiniciar la app o al ver reporte). */
+    fun resetCounter() {
+        _blockedTotal.value = 0
+        localBlockCounter = 0
+        prefs.edit().putInt("blocked_total", 0).apply()
+    }
+
+    /** Limpia datos basura antiguos (llamar al iniciar la app o tras largas sesiones). */
+    fun cleanupOldData(olderMs: Long = 7 * 24 * 60 * 60 * 1000) {
+        if (!::prefs.isInitialized) return
+        val now = System.currentTimeMillis()
+        val stored = prefs.getString("recent", null)
+        if (stored != null) {
+            val cleaned = stored.split("\n").filter { line ->
+                val parts = line.split("|", limit = 2)
+                if (parts.size == 2) {
+                    val ts = parts[1].toLongOrNull() ?: 0L
+                    now - ts < olderMs
+                } else false
+            }
+            if (cleaned.isEmpty()) {
+                // Si no quedó nada útil, borramos la clave recent.
+                prefs.edit().remove("recent").apply()
+            } else {
+                prefs.edit().putString("recent", cleaned.joinToString("\n")).apply()
+            }
+        }
+        // Borrar baseline semanal si tiene más de un año.
+        if (now - prefs.getLong("weekly_baseline", 0L) > 365_000_000L) {
+            prefs.edit().remove("weekly_baseline").apply()
+        }
+    }
+
+    /** Cancela jobs programados (llamar al destruir el servicio). */
+    fun cancelJobs() {
+        timerJob?.cancel()
     }
 
     fun isWhitelisted(domain: String): Boolean = whitelistSet.contains(domain)
@@ -96,11 +181,6 @@ object StatsStore {
         whitelistSet = whitelistSet - domain
         _whitelist.value = whitelistSet
         prefs.edit().putStringSet("whitelist", whitelistSet).apply()
-    }
-
-    fun resetCounter() {
-        _blockedTotal.value = 0
-        prefs.edit().putInt("blocked_total", 0).apply()
     }
 
     fun lastListUpdate(): Long = prefs.getLong("last_list_update", 0L)
