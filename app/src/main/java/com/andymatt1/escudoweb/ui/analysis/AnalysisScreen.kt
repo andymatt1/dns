@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.andymatt1.escudoweb.analysis.Analyzer
+import com.andymatt1.escudoweb.license.LicenseManager
+import com.andymatt1.escudoweb.ui.common.ActivationCard
 import com.andymatt1.escudoweb.ui.theme.AccentCyan
 import com.andymatt1.escudoweb.ui.theme.BgCard
 import com.andymatt1.escudoweb.ui.theme.BgSurface
@@ -69,6 +71,7 @@ fun AnalysisScreen() {
     val state by Analyzer.state.collectAsState()
     val context = LocalContext.current
     val hasStorage = remember { mutableStateOf(hasStorageAccess(context)) }
+    val activated by LicenseManager.activated.collectAsState()
 
     val allFilesLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -113,6 +116,11 @@ fun AnalysisScreen() {
             )
         }
 
+        // ---------- Licencia ----------
+        if (!activated) {
+            ActivationCard()
+        }
+
         // ---------- Acceso a archivos (opcional pero recomendado) ----------
         if (!hasStorage.value) {
             Card(
@@ -145,8 +153,11 @@ fun AnalysisScreen() {
         // ---------- Botón analizar ----------
         Button(
             onClick = {
-                if (state.running) Analyzer.cancel()
-                else Analyzer.start(context)
+                when {
+                    state.running -> Analyzer.cancel()
+                    activated -> Analyzer.start(context)
+                    // Sin licencia: la tarjeta de activación está arriba.
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()

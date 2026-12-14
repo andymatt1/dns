@@ -9,3 +9,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Secretos de Supabase (nunca subir)
+admin/.env
+.env
+*.pem
+*.jks
+*.keystore

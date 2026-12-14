@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Sync
@@ -56,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.andymatt1.escudoweb.MainViewModel
 import com.andymatt1.escudoweb.data.StatsStore
+import com.andymatt1.escudoweb.license.LicenseManager
+import com.andymatt1.escudoweb.ui.common.ActivationCard
 import com.andymatt1.escudoweb.ui.theme.AccentCyan
 import com.andymatt1.escudoweb.ui.theme.BgCard
 import com.andymatt1.escudoweb.ui.theme.BgSurface
@@ -73,6 +76,7 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
     val listState by viewModel.blocklistState.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val privateDns by viewModel.privateDnsActive.collectAsState()
+    val activated by LicenseManager.activated.collectAsState()
 
     Column(
         modifier = Modifier
@@ -133,7 +137,16 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
 
         Spacer(Modifier.height(28.dp))
 
-        PowerButton(running = running, onToggle = onToggle)
+        PowerButton(
+            running = running,
+            locked = !activated,
+            onToggle = onToggle
+        )
+
+        if (!activated) {
+            Spacer(Modifier.height(20.dp))
+            ActivationCard()
+        }
 
         Spacer(Modifier.height(24.dp))
 
@@ -217,16 +230,20 @@ private fun Header(checking: Boolean, onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun PowerButton(running: Boolean, onToggle: () -> Unit) {
+private fun PowerButton(running: Boolean, locked: Boolean, onToggle: () -> Unit) {
     val glow by animateFloatAsState(
-        targetValue = if (running) 1f else 0.25f,
+        targetValue = when {
+            locked -> 0.12f
+            running -> 1f
+            else -> 0.25f
+        },
         animationSpec = tween(600),
         label = "glow"
     )
     val pulse = rememberInfiniteTransition(label = "pulse")
     val pulseScale by pulse.animateFloat(
         initialValue = 1f,
-        targetValue = if (running) 1.06f else 1f,
+        targetValue = if (running && !locked) 1.06f else 1f,
         animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
         label = "pulseScale"
     )
@@ -246,8 +263,11 @@ private fun PowerButton(running: Boolean, onToggle: () -> Unit) {
                     .background(
                         Brush.radialGradient(
                             listOf(
-                                if (running) ShieldGreen.copy(alpha = 0.35f)
-                                else DangerRed.copy(alpha = 0.18f),
+                                when {
+                                    locked -> Color(0xFF8FA6C9).copy(alpha = 0.20f)
+                                    running -> ShieldGreen.copy(alpha = 0.35f)
+                                    else -> DangerRed.copy(alpha = 0.18f)
+                                },
                                 Color.Transparent
                             )
                         )
@@ -261,41 +281,65 @@ private fun PowerButton(running: Boolean, onToggle: () -> Unit) {
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                if (running) ShieldGreen else Color(0xFF2A1730),
-                                if (running) ShieldGreenDeep else Color(0xFF160D1C)
+                                if (locked) Color(0xFF16203F)
+                                else if (running) ShieldGreen else Color(0xFF2A1730),
+                                if (locked) Color(0xFF0E1530)
+                                else if (running) ShieldGreenDeep else Color(0xFF160D1C)
                             )
                         )
                     )
                     .border(
                         width = 2.dp,
-                        color = if (running) ShieldGreen.copy(alpha = 0.7f)
-                        else DangerRed.copy(alpha = 0.55f),
+                        color = when {
+                            locked -> Color(0xFF3A4B7A)
+                            running -> ShieldGreen.copy(alpha = 0.7f)
+                            else -> DangerRed.copy(alpha = 0.55f)
+                        },
                         shape = CircleShape
                     )
-                    .clickable { onToggle() },
+                    .clickable { if (!locked) onToggle() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Rounded.PowerSettingsNew,
-                    contentDescription = if (running) "Desactivar" else "Activar",
-                    tint = if (running) Color(0xFF04121B) else DangerRed,
-                    modifier = Modifier.size(78.dp)
+                    if (locked) Icons.Rounded.Lock else Icons.Rounded.PowerSettingsNew,
+                    contentDescription = when {
+                        locked -> "Requiere licencia"
+                        running -> "Desactivar"
+                        else -> "Activar"
+                    },
+                    tint = when {
+                        locked -> Color(0xFF8FA6C9)
+                        running -> Color(0xFF04121B)
+                        else -> DangerRed
+                    },
+                    modifier = Modifier.size(if (locked) 64.dp else 78.dp)
                 )
             }
         }
 
         Spacer(Modifier.height(18.dp))
         Text(
-            if (running) "PROTEGIDO" else "SIN PROTECCIÓN",
-            color = if (running) ShieldGreen else DangerRed,
+            when {
+                locked -> "VERSIÓN DEMO"
+                running -> "PROTEGIDO"
+                else -> "SIN PROTECCIÓN"
+            },
+            color = when {
+                locked -> Color(0xFFFFD93D)
+                running -> ShieldGreen
+                else -> DangerRed
+            },
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 3.sp
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (running) "Escudo activo en todo el dispositivo"
-            else "Toca el escudo para bloquear anuncios",
+            when {
+                locked -> "Activa tu licencia para usar el escudo"
+                running -> "Escudo activo en todo el dispositivo"
+                else -> "Toca el escudo para bloquear anuncios"
+            },
             color = TextSecondary,
             fontSize = 14.sp,
             textAlign = TextAlign.Center

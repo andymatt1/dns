@@ -78,6 +78,13 @@ class DnsVpnService : VpnService() {
     private fun startVpn() {
         if (running) return
 
+        // Premium: sin licencia activa no se levanta la protección.
+        com.andymatt1.escudoweb.license.LicenseManager.init(this)
+        if (!com.andymatt1.escudoweb.license.LicenseManager.isActivated()) {
+            stopSelf()
+            return
+        }
+
         StatsStore.init(this)
         BlocklistManager.ensureLoaded(this)
 

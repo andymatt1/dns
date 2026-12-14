@@ -80,6 +80,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
             fontWeight = FontWeight.Bold
         )
 
+        // ---------------- Licencia ----------------
+        com.andymatt1.escudoweb.ui.common.ActivationCard()
+
         // ---------------- Listas de bloqueo ----------------
         SectionCard(title = "Listas de bloqueo") {
             Text(

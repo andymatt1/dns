@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.andymatt1.escudoweb.data.BlocklistManager
 import com.andymatt1.escudoweb.data.StatsStore
+import com.andymatt1.escudoweb.license.LicenseManager
 import com.andymatt1.escudoweb.updater.UpdateManager
 import com.andymatt1.escudoweb.vpn.DnsVpnService
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import kotlinx.coroutines.withContext
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val vpnRunning = DnsVpnService.isRunning
+    val licensed = LicenseManager.activated
     val blockedTotal = StatsStore.blockedTotal
     val recentBlocked = StatsStore.recent
     val whitelist = StatsStore.whitelist
@@ -33,6 +35,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val privateDnsActive: StateFlow<Boolean> = _privateDnsActive.asStateFlow()
 
     init {
+        LicenseManager.init(app)
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 StatsStore.init(app)
@@ -47,6 +50,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleProtection() {
+        if (!LicenseManager.isActivated()) return // Premium: requiere licencia
         val context = getApplication<Application>()
         if (vpnRunning.value) {
             StatsStore.flushRecent()
