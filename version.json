@@ -1,7 +1,7 @@
 {
-  "latestVersion": "1.2.0",
-  "latestVersionCode": 3,
-  "sha256": "08c1567069d45b86b1e168402553261edf1e706cd52c1a7190c5e3ed0f2fc353",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.2.0/escudoweb-v1.2.0.apk",
-  "changelog": "Nueva pestaña Analizar ahora: malware (heurísticas de permisos), archivos basura, duplicados y permisos peligrosos. Además, listas anti-phishing en el DNS."
+  "latestVersion": "1.2.1",
+  "latestVersionCode": 4,
+  "sha256": "54fe5e0a80f0185f8bfe68655fb7b99bd681b0e253c313dc1d939149af63e8da",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.2.1/escudoweb-v1.2.1.apk",
+  "changelog": "Corrección: la búsqueda de actualizaciones ya no usa la caché de GitHub y siempre muestra la última versión publicada."
 }

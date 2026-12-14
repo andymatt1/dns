@@ -120,8 +120,11 @@ object UpdateManager {
 
     private fun fetchInfo(): UpdateInfo {
         val request = Request.Builder()
-            .url(VERSION_URL)
+            // Parámetro anti-caché: raw.githubusercontent.com cachea 5 minutos
+            // y sin esto el usuario vería versiones viejas recién publicadas.
+            .url("$VERSION_URL?t=${System.currentTimeMillis()}")
             .header("User-Agent", USER_AGENT)
+            .header("Cache-Control", "no-cache")
             .build()
 
         client.newCall(request).execute().use { response ->
