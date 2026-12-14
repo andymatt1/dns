@@ -78,7 +78,7 @@ fun AnalysisScreen() {
     var hasStorage by remember { mutableStateOf(hasStorageAccess(context)) }
     val activated by LicenseManager.activated.collectAsState()
     val trialRemaining by LicenseManager.trialRemaining.collectAsState()
-    val hasAccess = activated || trialRemaining > 0L
+    val hasAccess = LicenseManager.hasAccess()
 
     val allFilesLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()

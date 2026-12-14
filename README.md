@@ -26,6 +26,16 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
 - **Desinstalar en un toque** las apps detectadas, y **vigilancia en
   tiempo real** que avisa cuando se instala una app con permisos inusuales.
 - **Intro con video** al abrir la app (toca para saltar).
+
+### Seguridad y licencias (anti-copia)
+
+- **Firma propia**: cada APK va firmada con la keystore del autor; una
+  APK re-firmada por otra persona queda marcada como "no oficial".
+- **Ofuscado (R8/ProGuard)**: el código va comprimido y ofuscado en la
+  release, para dificultar el parcheo del bloqueo de licencias.
+- **Re-validación en cada arranque**: si un código es revocado en el
+  servidor, el teléfono pierde el premium al abrir la app.
+- **Máx. 2 dispositivos por código**, códigos aleatorios y revocables.
 - **Pestaña "Analizar ahora"** con escáner animado: revisa permisos
   inusuales en tus apps, archivos basura, duplicados y auditoría de permisos.
 - **Listas de bloqueo**: AdAway + StevenBlack hosts + AdGuard DNS filter +
@@ -56,25 +66,26 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
 
 ```bash
 # Requisitos: JDK 17+, Android SDK (platform 36, build-tools 36.0.0)
-./gradlew assembleDebug     # APK de depuración
-./gradlew assembleRelease    # APK de release sin firmar
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+./gradlew assembleDebug     # APK de depuración (pruebas)
+./gradlew assembleRelease   # APK de release: ofuscada + firmada
 ```
 
-El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
+La release se firma sola con `keystore.properties` + `app/escudoweb.keystore`
+(archivos locales, **no se suben a Git**). El APK queda en
+`app/build/outputs/apk/release/app-release.apk`.
 
-Para firmar:
-
-```bash
-apksigner sign --ks mi-keystore.jks \
-  app/build/outputs/apk/release/app-release-unsigned.apk
-```
+> ⚠️ **Guarda la keystore y `keystore.properties` en un respaldo seguro
+> fuera de Git.** Si se pierden, no podrás publicar actualizaciones con la
+> misma firma (Android no permitirá actualizar la app instalada).
 
 ## Publicar una actualización
 
-1. Compila el release y súbelo a un **Release** de GitHub.
-2. Edita [`version.json`](version.json) en la rama `main` con la versión,
+1. Sube `versionCode` / `versionName` en `app/build.gradle.kts`.
+2. Compila el release (`./gradlew assembleRelease`).
+3. Súbelo a un **Release** de GitHub.
+4. Edita [`version.json`](version.json) en la rama `main` con la versión,
    la URL del APK y el SHA-256 (`sha256sum mi.apk`).
-3. Sube `versionCode` / `versionName` en `app/build.gradle.kts`.
 
 ## Permisos
 

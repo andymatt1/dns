@@ -87,7 +87,9 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
     val activated by LicenseManager.activated.collectAsState()
     val trialRemaining by LicenseManager.trialRemaining.collectAsState()
     // Reacciona en vivo: cuando la prueba llega a 0, se bloquea al instante.
-    val hasAccess = activated || trialRemaining > 0L
+    // hasAccess() también exige que la APK sea la oficial (anti-parcheo).
+    val hasAccess = LicenseManager.hasAccess()
+    val tampered = !LicenseManager.isOfficialBuild()
 
     Column(
         modifier = Modifier
@@ -99,6 +101,30 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
             checking = updateState.isChecking,
             onRefresh = { viewModel.checkForUpdates() }
         )
+
+        // APK modificada o re-firmada por otra persona.
+        if (tampered) {
+            Spacer(Modifier.height(12.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = DangerRed.copy(alpha = 0.18f)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        "Versión no oficial",
+                        color = DangerRed, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Esta APK fue modificada o firmada con otra clave, así que no " +
+                            "puede activar licencia ni prueba gratis. Descarga la original " +
+                            "desde el enlace oficial.",
+                        color = TextPrimary, fontSize = 12.5.sp, lineHeight = 18.sp
+                    )
+                }
+            }
+        }
 
         // Aviso: nueva versión disponible
         if (updateState.updateAvailable && updateState.info != null) {

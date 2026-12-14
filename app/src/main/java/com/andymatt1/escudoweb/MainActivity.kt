@@ -32,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.andymatt1.escudoweb.ui.analysis.AnalysisScreen
+import kotlinx.coroutines.launch
 import com.andymatt1.escudoweb.ui.home.HomeScreen
 import com.andymatt1.escudoweb.ui.settings.SettingsScreen
 import com.andymatt1.escudoweb.ui.theme.BgDeep
@@ -42,6 +44,15 @@ import com.andymatt1.escudoweb.ui.theme.EscudoWebTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Re-valida la licencia contra el servidor en cada arranque:
+        // si el código fue revocado, el premium se quita aquí mismo.
+        lifecycleScope.launch {
+            runCatching {
+                com.andymatt1.escudoweb.license.LicenseManager.revalidate(applicationContext)
+            }
+        }
+
         setContent {
             EscudoWebTheme {
                 AppRoot()

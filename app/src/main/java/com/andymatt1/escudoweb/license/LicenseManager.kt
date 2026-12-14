@@ -81,11 +81,18 @@ object LicenseManager {
         .callTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    @Volatile
+    private var official = true
+
     @Synchronized
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         val app = context.applicationContext
         appContext = app
+        // APK modificada o re-firmada por otro: no se da acceso.
+        official = runCatching {
+            com.andymatt1.escudoweb.security.SecurityCheck.isOfficial(app)
+        }.getOrDefault(true)
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _activated.value = prefs.getBoolean("activated", false)
         _code.value = prefs.getString("code", "") ?: ""
@@ -146,8 +153,12 @@ object LicenseManager {
     /** Acceso total: licencia premium O prueba gratis vigente. */
     fun hasAccess(): Boolean {
         if (!::prefs.isInitialized) return false
+        if (!official) return false // APK manipulada: sin acceso
         return _activated.value || _trialRemaining.value > 0L
     }
+
+    /** false = la APK fue modificada o re-firmada con otra clave. */
+    fun isOfficialBuild(): Boolean = official
 
     /** Forma el contador visible, p. ej. "59:42" o "1:00:00". */
     fun formatRemaining(ms: Long): String {
@@ -219,6 +230,71 @@ object LicenseManager {
                 ActivationResult.Error("Error inesperado. Intenta de nuevo.")
             }
         }
+
+    /**
+     * Re-valida la licencia contra Supabase en cada arranque de la app.
+     *
+     * - Sin internet → se conserva la licencia local (no se penaliza).
+     * - El servidor dice que el código no existe o fue revocado →
+     *   se quita el premium de este teléfono al instante.
+     */
+    suspend fun revalidate(context: Context) = withContext(Dispatchers.IO) {
+        init(context)
+        if (!official || !_activated.value) return@withContext
+        val code = _code.value
+        if (code.isBlank()) return@withContext
+
+        val body = JSONObject()
+            .put("p_code", code)
+            .put("p_device_id", deviceId(context))
+            .toString()
+
+        val request = Request.Builder()
+            .url("${LicenseConfig.SUPABASE_URL.trimEnd('/')}/rest/v1/rpc/activate_license")
+            .header("apikey", LicenseConfig.SUPABASE_ANON_KEY)
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                // Error del servidor (500, mantenimiento…): no tocar nada.
+                if (!response.isSuccessful) return@withContext
+                val json = runCatching {
+                    JSONObject(response.body?.string().orEmpty())
+                }.getOrNull() ?: return@withContext
+
+                if (json.optBoolean("ok", false)) {
+                    val devices = json.optInt("devices", _devices.value)
+                    val max = json.optInt("max", _maxDevices.value)
+                    _devices.value = devices
+                    _maxDevices.value = max
+                    prefs.edit().putInt("devices", devices).putInt("max", max).apply()
+                } else {
+                    // Revocada, inexistente o agotada: quitar el acceso aquí.
+                    deactivate()
+                }
+            }
+        } catch (_: IOException) {
+            // Sin internet: la licencia local sigue siendo válida.
+        } catch (_: Exception) {
+            // Nunca castigar por un error inesperado.
+        }
+    }
+
+    private fun deactivate() {
+        _activated.value = false
+        _code.value = ""
+        _devices.value = 0
+        _maxDevices.value = 2
+        prefs.edit()
+            .putBoolean("activated", false)
+            .remove("code")
+            .remove("devices")
+            .remove("max")
+            .apply()
+        refreshTrial()
+    }
 
     private fun persist(code: String, devices: Int, max: Int) {
         _activated.value = true

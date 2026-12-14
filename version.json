@@ -1,7 +1,7 @@
 {
-  "latestVersion": "1.4.1",
-  "latestVersionCode": 7,
-  "sha256": "57e29aa02b5cc2a0dc2c0d044bf76c3489910f0704c9ce34449aef3e3d8a9d2b",
-  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.4.1/escudoweb-v1.4.1.apk",
-  "changelog": "Duplicados con un solo botón de borrado. El análisis indica qué app revisar sin etiquetarla como mala. Se retira la protección de pagos."
+  "latestVersion": "1.5.0",
+  "latestVersionCode": 8,
+  "sha256": "a40e93a143309859af0bc74ae2d84d6bece08a632efef9de268f1011be5f8b1e",
+  "apkUrl": "https://github.com/andymatt1/dns/releases/download/v1.5.0/escudoweb-v1.5.0.apk",
+  "changelog": "Blindaje anti-copia: APK firmada con certificado propio, código ofuscado, detector de APK modificada y re-validación de licencia en cada arranque."
 }

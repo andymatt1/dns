@@ -16,3 +16,4 @@ admin/.env
 *.pem
 *.jks
 *.keystore
+keystore.properties
