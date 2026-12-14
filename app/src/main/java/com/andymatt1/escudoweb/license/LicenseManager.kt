@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -37,7 +38,11 @@ object LicenseManager {
 
     private const val PREFS = "escudoweb_license"
 
+    /** Duración de la prueba gratuita para usuarios nuevos: 1 hora. */
+    const val TRIAL_MS = 60L * 60L * 1000L
+
     private lateinit var prefs: SharedPreferences
+    private var appContext: Context? = null
 
     private val _activated = MutableStateFlow(false)
     val activated: StateFlow<Boolean> = _activated.asStateFlow()
@@ -51,6 +56,25 @@ object LicenseManager {
     private val _maxDevices = MutableStateFlow(2)
     val maxDevices: StateFlow<Int> = _maxDevices.asStateFlow()
 
+    // ---- Prueba gratis de 1 hora ----
+    private val _trialEndsAt = MutableStateFlow(0L)
+    /** Momento exacto (epoch ms) en que termina la prueba. */
+    val trialEndsAt: StateFlow<Long> = _trialEndsAt.asStateFlow()
+
+    private val _trialRemaining = MutableStateFlow(0L)
+    /** Milisegundos restantes de prueba (0 = agotada o ya licenciado). */
+    val trialRemaining: StateFlow<Long> = _trialRemaining.asStateFlow()
+
+    private val _trialActive = MutableStateFlow(false)
+    val trialActive: StateFlow<Boolean> = _trialActive.asStateFlow()
+
+    private val _trialExpired = MutableStateFlow(false)
+    val trialExpired: StateFlow<Boolean> = _trialExpired.asStateFlow()
+
+    private val tickerScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
+    )
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -60,17 +84,79 @@ object LicenseManager {
     @Synchronized
     fun init(context: Context) {
         if (::prefs.isInitialized) return
-        prefs = context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        appContext = app
+        prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _activated.value = prefs.getBoolean("activated", false)
         _code.value = prefs.getString("code", "") ?: ""
         _devices.value = prefs.getInt("devices", 0)
         _maxDevices.value = prefs.getInt("max", 2)
+
+        // La prueba empieza en el primer arranque de la app.
+        var start = prefs.getLong("trial_start", 0L)
+        if (start == 0L) {
+            start = System.currentTimeMillis()
+            prefs.edit().putLong("trial_start", start).apply()
+        }
+        _trialEndsAt.value = start + TRIAL_MS
+        refreshTrial()
+        startTicker()
     }
 
+    /** Recalcula el estado de la prueba a partir del reloj del sistema. */
+    private fun refreshTrial() {
+        if (_activated.value) {
+            _trialRemaining.value = 0L
+            _trialActive.value = false
+            _trialExpired.value = false
+            return
+        }
+        val remaining = (_trialEndsAt.value - System.currentTimeMillis()).coerceAtLeast(0L)
+        val wasActive = _trialActive.value
+        _trialRemaining.value = remaining
+        _trialActive.value = remaining > 0L
+        _trialExpired.value = remaining <= 0L
+
+        // Si la prueba termina mientras el escudo está encendido, se apaga.
+        if (wasActive && remaining <= 0L) {
+            appContext?.let { ctx ->
+                runCatching {
+                    com.andymatt1.escudoweb.vpn.DnsVpnService.stop(ctx)
+                }
+            }
+        }
+    }
+
+    private fun startTicker() {
+        tickerScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(1000L)
+                if (!::prefs.isInitialized) continue
+                refreshTrial()
+            }
+        }
+    }
+
+    /** Licencia premium real (código activado). */
     fun isActivated(): Boolean {
         if (!::prefs.isInitialized) return false
         return _activated.value
+    }
+
+    /** Acceso total: licencia premium O prueba gratis vigente. */
+    fun hasAccess(): Boolean {
+        if (!::prefs.isInitialized) return false
+        return _activated.value || _trialRemaining.value > 0L
+    }
+
+    /** Forma el contador visible, p. ej. "59:42" o "1:00:00". */
+    fun formatRemaining(ms: Long): String {
+        val totalSec = (ms / 1000L).coerceAtLeast(0L)
+        val h = totalSec / 3600L
+        val m = (totalSec % 3600L) / 60L
+        val s = totalSec % 60L
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s)
+        else "%02d:%02d".format(m, s)
     }
 
     /** ID estable del dispositivo (con la firma de la app: no sirve copiarlo entre apps). */
@@ -145,5 +231,7 @@ object LicenseManager {
             .putInt("devices", devices)
             .putInt("max", max)
             .apply()
+        // Con licencia la prueba deja de contar.
+        refreshTrial()
     }
 }

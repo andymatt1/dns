@@ -3,24 +3,25 @@
 EscudoWeb · Generador de licencias (solo para el vendedor).
 
 Uso:
-  python3 licencias.py nueva [--nota "cliente"] [--dispositivos 2]
-  python3 licencias.py nueva -n 5
-  python3 licencias.py lista
+  python3 licencias.py nueva                       # 1 código
+  python3 licencias.py nueva -n 5 --nota "cliente" # 5 códigos
+  python3 licencias.py lista                       # ver activaciones
+  python3 licencias.py revoca ESCUDO-XXXX-XXXX-XXXX
 
-Configura las variables SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY
-abajo, o exportalas en tu terminal (NO las subas a GitHub).
+La clave de administración vive en admin/.env (ignorado por Git).
 """
 
 import json
 import os
-import secrets
-import string
 import sys
+import urllib.error
 import urllib.request
 
 # ------------------------------------------------------------------
-# CONFIGURACIÓN: lee admin/.env si existe (recomendado: no va a GitHub)
+# CONFIGURACIÓN: lee admin/.env (no se sube a GitHub)
 # ------------------------------------------------------------------
+
+
 def _cargar_env() -> None:
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     if not os.path.exists(ruta):
@@ -36,69 +37,100 @@ def _cargar_env() -> None:
 
 _cargar_env()
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://TU-PROYECTO.supabase.co")
-SUPABASE_SERVICE_ROLE_KEY = os.environ.get(
-    "SUPABASE_SERVICE_ROLE_KEY", "TU-SERVICE-ROLE-KEY"
-)
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://ahasfuqfjouyggdjgzru.supabase.co")
+SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
+ADMIN_KEY = os.environ.get("ESCUDOWEB_ADMIN_KEY", "")
 # ------------------------------------------------------------------
 
-# Alfabeto sin caracteres confusos (sin 0/O, 1/I/L)
-ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+# Ejemplo de .env:
+# SUPABASE_URL=https://ahasfuqfjouyggdjgzru.supabase.co
+# SUPABASE_ANON_KEY=sb_publishable_...
+# ESCUDOWEB_ADMIN_KEY=ESC-ADM-...
 
 
-def generar_codigo() -> str:
-    bloque = lambda: "".join(secrets.choice(ALPHABET) for _ in range(4))
-    return f"ESCUDO-{bloque()}-{bloque()}-{bloque()}"
+def _falta_config() -> bool:
+    return (
+        not SUPABASE_ANON_KEY
+        or SUPABASE_ANON_KEY.startswith("PEGA")
+        or not ADMIN_KEY
+        or ADMIN_KEY.startswith("PEGA")
+    )
 
 
-def pedir(ruta: str, metodo: str = "GET", cuerpo: dict | None = None) -> dict:
-    url = f"{SUPABASE_URL.rstrip('/')}{ruta}"
-    datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
-    req = urllib.request.Request(url, data=datos, method=metodo)
-    req.add_header("apikey", SUPABASE_SERVICE_ROLE_KEY)
-    req.add_header("Authorization", f"Bearer {SUPABASE_SERVICE_ROLE_KEY}")
+def pedir_rpc(funcion: str, args: dict) -> dict:
+    url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/rpc/{funcion}"
+    datos = json.dumps(args).encode()
+    req = urllib.request.Request(url, data=datos, method="POST")
+    req.add_header("apikey", SUPABASE_ANON_KEY)
+    req.add_header("Authorization", f"Bearer {SUPABASE_ANON_KEY}")
     req.add_header("Content-Type", "application/json")
-    req.add_header("Prefer", "return=representation")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        texto = resp.read().decode()
-        return json.loads(texto) if texto else {}
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            texto = resp.read().decode()
+            return json.loads(texto) if texto else {}
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode(errors="replace")[:300]
+        if e.code == 404:
+            raise SystemExit(
+                "⚠️  Función no encontrada. ¿Ejecutaste supabase/admin.sql en el SQL Editor?"
+            )
+        if e.code in (401, 403):
+            raise SystemExit(f"🔒 Sin permisos (HTTP {e.code}). Revisa las claves de .env\n{detalle}")
+        raise SystemExit(f"Error HTTP {e.code} del servidor Supabase.\n{detalle}")
+    except urllib.error.URLError as e:
+        raise SystemExit(f"🌐 Sin conexión a internet: {e.reason}")
 
 
 def nueva(n: int = 1, nota: str = "", dispositivos: int = 2) -> None:
-    for _ in range(n):
-        codigo = generar_codigo()
-        pedir(
-            "/rest/v1/licenses",
-            metodo="POST",
-            cuerpo={"code": codigo, "note": nota, "max_devices": dispositivos},
-        )
+    res = pedir_rpc(
+        "create_license",
+        {"p_admin_key": ADMIN_KEY, "p_note": nota,
+         "p_max_devices": dispositivos, "p_count": n},
+    )
+    if not res.get("ok"):
+        raise SystemExit(f"❌ {res.get('error', 'Error desconocido.')}")
+    for codigo in res["codes"]:
         print(f"✅  {codigo}   (máx. {dispositivos} dispositivos"
               + (f", nota: {nota}" if nota else "") + ")")
 
 
 def lista() -> None:
-    filas = pedir(
-        "/rest/v1/licenses?select=code,max_devices,note,active,created_at,"
-        "activations(device_id,created_at)&order=created_at.desc"
-    )
+    res = pedir_rpc("list_licenses", {"p_admin_key": ADMIN_KEY})
+    if not res.get("ok"):
+        raise SystemExit(f"❌ {res.get('error', 'Error desconocido.')}")
+    filas = res.get("licenses", [])
     if not filas:
         print("Aún no hay licencias. Crea una con: python3 licencias.py nueva")
         return
     for fila in filas:
         estado = "🟢" if fila.get("active") else "🔴 REVOCADA"
-        usos = fila.get("activations") or []
+        usos = fila.get("devices", [])
         print(f"\n{estado} {fila['code']}  (usados {len(usos)}/{fila['max_devices']})")
         if fila.get("note"):
             print(f"   cliente: {fila['note']}")
         for u in usos:
-            print(f"   · {u['device_id'][:12]}…  {u['created_at'][:19]}")
+            print(f"   · {str(u.get('device_id', ''))[:16]}…  {str(u.get('created_at', ''))[:19]}")
+
+
+def revoca(codigo: str) -> None:
+    res = pedir_rpc("revoke_license", {"p_admin_key": ADMIN_KEY, "p_code": codigo})
+    if not res.get("ok"):
+        raise SystemExit(f"❌ {res.get('error', 'Error desconocido.')}")
+    print(f"🔴 Revocado: {codigo}")
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if not args or args[0] not in ("nueva", "lista"):
+    if not args or args[0] not in ("nueva", "lista", "revoca"):
         print(__doc__)
         sys.exit(0)
+
+    if _falta_config():
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+        print("⚠️  Falta configurar las claves.")
+        print(f"   Edita: {ruta}")
+        print("   y completa SUPABASE_ANON_KEY y ESCUDOWEB_ADMIN_KEY.")
+        sys.exit(1)
 
     if args[0] == "nueva":
         n, nota, disp = 1, "", 2
@@ -114,9 +146,10 @@ if __name__ == "__main__":
                 i += 1
                 disp = int(args[i])
             i += 1
-        if "TU-PROYECTO" in SUPABASE_URL or "TU-SERVICE" in SUPABASE_SERVICE_ROLE_KEY:
-            print("⚠️  Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.")
-            sys.exit(1)
         nueva(n, nota, disp)
-    else:
+    elif args[0] == "lista":
         lista()
+    else:
+        if len(args) < 2:
+            raise SystemExit("Uso: python3 licencias.py revoca ESCUDO-XXXX-XXXX-XXXX")
+        revoca(args[1])

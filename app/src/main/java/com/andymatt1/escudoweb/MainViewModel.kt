@@ -50,7 +50,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleProtection() {
-        if (!LicenseManager.isActivated()) return // Premium: requiere licencia
+        // Premium o prueba gratis vigente.
+        if (!LicenseManager.hasAccess()) return
         val context = getApplication<Application>()
         if (vpnRunning.value) {
             StatsStore.flushRecent()

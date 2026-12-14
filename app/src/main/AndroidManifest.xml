@@ -52,6 +52,17 @@
             </intent-filter>
         </service>
 
+        <!-- Vigilante en tiempo real: avisa al instalar una app sospechosa. -->
+        <receiver
+            android:name=".analysis.ThreatMonitor"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
         <!-- Tras instalar una actualización, reabre la app. -->
         <receiver
             android:name=".updater.PackageReplacedReceiver"

@@ -78,9 +78,9 @@ class DnsVpnService : VpnService() {
     private fun startVpn() {
         if (running) return
 
-        // Premium: sin licencia activa no se levanta la protección.
+        // Premium o prueba gratis: sin acceso no se levanta la protección.
         com.andymatt1.escudoweb.license.LicenseManager.init(this)
-        if (!com.andymatt1.escudoweb.license.LicenseManager.isActivated()) {
+        if (!com.andymatt1.escudoweb.license.LicenseManager.hasAccess()) {
             stopSelf()
             return
         }
@@ -113,6 +113,10 @@ class DnsVpnService : VpnService() {
         tun = descriptor
         running = true
         _isRunning.value = true
+
+        // Todo junto: anti-anuncios + anti-phishing/malware en DNS +
+        // vigilancia de pagos (estilo ESET) se activan de una sola vez.
+        runCatching { com.andymatt1.escudoweb.protection.PaymentGuard.start(this) }
 
         readerThread = Thread({
             val input = FileInputStream(descriptor.fileDescriptor)
@@ -254,6 +258,7 @@ class DnsVpnService : VpnService() {
     override fun onDestroy() {
         running = false
         cleanup()
+        runCatching { com.andymatt1.escudoweb.protection.PaymentGuard.stop() }
         workers.shutdownNow()
         super.onDestroy()
     }

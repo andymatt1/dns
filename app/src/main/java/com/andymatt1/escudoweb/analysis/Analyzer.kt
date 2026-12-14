@@ -42,7 +42,9 @@ object Analyzer {
         val section: Section,
         val severity: Severity,
         val title: String,
-        val detail: String = ""
+        val detail: String = "",
+        /** Si es una app instalada, su paquete para poder desinstalarla. */
+        val packageName: String? = null
     )
 
     data class JunkItem(val path: String, val bytes: Long, val label: String)
@@ -190,41 +192,7 @@ object Analyzer {
                 )
             }
 
-            val perms = pi.requestedPermissions?.toSet() ?: continue
-            val label = runCatching { info.loadLabel(pm).toString() }
-                .getOrDefault(pi.packageName)
-
-            val smsCount = perms.count { it in SMS_PERMS }
-            when {
-                smsCount >= 2 && "android.permission.READ_CONTACTS" in perms -> findings += Finding(
-                    Section.MALWARE, Severity.HIGH,
-                    "App de riesgo: $label",
-                    "Envía, recibe y lee SMS además de tus contactos (patrón típico de troyanos de robo de códigos)."
-                )
-                smsCount >= 2 -> findings += Finding(
-                    Section.MALWARE, Severity.HIGH,
-                    "App de riesgo: $label",
-                    "Envía y lee SMS sin una razón aparente (patrón de smishing)."
-                )
-                "android.permission.SYSTEM_ALERT_WINDOW" in perms &&
-                    "android.permission.REQUEST_INSTALL_PACKAGES" in perms -> findings += Finding(
-                    Section.MALWARE, Severity.MED,
-                    "App sospechosa: $label",
-                    "Puede superponer ventanas encima de otras apps e instalar APKs (patrón de droppers)."
-                )
-                pi.activities.isNullOrEmpty() &&
-                    ("android.permission.RECORD_AUDIO" in perms || "android.permission.CAMERA" in perms) ->
-                    findings += Finding(
-                        Section.MALWARE, Severity.MED,
-                    "App oculta: $label",
-                    "No tiene pantalla propia pero pide micrófono o cámara (puede escuchar en segundo plano)."
-                )
-                (info.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 -> findings += Finding(
-                    Section.MALWARE, Severity.LOW,
-                    "APK de depuración: $label",
-                    "Instalada en modo debug: solo úsala si tú la compilaste."
-                )
-            }
+            evaluateApp(pi, pm)?.let { findings += it }
         }
 
         _state.value = _state.value.copy(scannedApps = scanned)
@@ -236,6 +204,85 @@ object Analyzer {
             )
         }
         return findings
+    }
+
+    /**
+     * Heurística sobre una app instalada. La reutilizan el análisis manual
+     * y el vigilante en tiempo real (ThreatMonitor).
+     * Devuelve null cuando la app no presenta comportamiento de riesgo.
+     */
+    fun evaluateApp(context: Context, packageName: String): Finding? {
+        val pm = context.packageManager
+        val pi = runCatching {
+            pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        }.getOrNull() ?: return null
+        return evaluateApp(pi, pm)
+    }
+
+    private fun evaluateApp(
+        pi: android.content.pm.PackageInfo,
+        pm: PackageManager
+    ): Finding? {
+        if (pi.packageName == appContext?.packageName) return null
+        val info = pi.applicationInfo ?: return null
+        if ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0) return null
+
+        val perms = pi.requestedPermissions?.toSet() ?: return null
+        val label = runCatching { info.loadLabel(pm).toString() }
+            .getOrDefault(pi.packageName)
+        val smsCount = perms.count { it in SMS_PERMS }
+
+        return when {
+            smsCount >= 2 && "android.permission.READ_CONTACTS" in perms -> Finding(
+                Section.MALWARE, Severity.HIGH,
+                "App de riesgo: $label",
+                "Envía, recibe y lee SMS además de tus contactos (patrón típico de troyanos de robo de códigos).",
+                pi.packageName
+            )
+            smsCount >= 2 -> Finding(
+                Section.MALWARE, Severity.HIGH,
+                "App de riesgo: $label",
+                "Envía y lee SMS sin una razón aparente (patrón de smishing).",
+                pi.packageName
+            )
+            "android.permission.SYSTEM_ALERT_WINDOW" in perms &&
+                "android.permission.REQUEST_INSTALL_PACKAGES" in perms -> Finding(
+                Section.MALWARE, Severity.MED,
+                "App sospechosa: $label",
+                "Puede superponer ventanas encima de otras apps e instalar APKs (patrón de droppers).",
+                pi.packageName
+            )
+            pi.activities.isNullOrEmpty() &&
+                ("android.permission.RECORD_AUDIO" in perms ||
+                    "android.permission.CAMERA" in perms) -> Finding(
+                Section.MALWARE, Severity.MED,
+                "App oculta: $label",
+                "No tiene pantalla propia pero pide micrófono o cámara (puede escuchar en segundo plano).",
+                pi.packageName
+            )
+            (info.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 -> Finding(
+                Section.MALWARE, Severity.LOW,
+                "APK de depuración: $label",
+                "Instalada en modo debug: solo úsala si tú la compilaste.",
+                pi.packageName
+            )
+            else -> null
+        }
+    }
+
+    /**
+     * Abre el desinstalador oficial de Android. Ninguna app puede borrar otra
+     * en silencio (ni ESET ni Avast): el usuario confirma en el diálogo del
+     * sistema, que aquí se abre con un solo toque.
+     */
+    fun uninstall(context: Context, packageName: String) {
+        runCatching {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_DELETE,
+                android.net.Uri.parse("package:$packageName")
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
     }
 
     private fun scanApkFiles(context: Context): List<Finding> {

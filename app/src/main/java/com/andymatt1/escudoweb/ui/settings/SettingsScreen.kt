@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.andymatt1.escudoweb.MainViewModel
+import com.andymatt1.escudoweb.protection.PaymentGuard
 import com.andymatt1.escudoweb.ui.theme.AccentCyan
 import com.andymatt1.escudoweb.ui.theme.BgCard
 import com.andymatt1.escudoweb.ui.theme.BgSurface
@@ -151,6 +152,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
             }
         }
 
+        // ---------------- Protección de pagos ----------------
+        PaymentProtectionCard(context = context)
+
         // ---------------- Lista blanca ----------------
         WhitelistCard(
             whitelist = whitelist,
@@ -182,6 +186,73 @@ fun SettingsScreen(viewModel: MainViewModel) {
         }
 
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+private val PayYellow = androidx.compose.ui.graphics.Color(0xFFFFD93D)
+
+/**
+ * Protección de pagos estilo ESET: bloqueo anti-phishing en DNS +
+ * aviso de apps que dibujan encima + detección de apps bancarias.
+ */
+@Composable
+private fun PaymentProtectionCard(context: Context) {
+    var enabled by remember { mutableStateOf(PaymentGuard.isEnabled(context)) }
+    var status by remember { mutableStateOf(PaymentGuard.status(context)) }
+
+    SectionCard(title = "Protección de pagos", titleColor = PayYellow) {
+        Text(
+            "Al pagar en banca o billeteras, el escudo DNS bloquea sitios " +
+                "falsos y te avisa si otra app puede superponerse sobre la " +
+                "ventana (el truco clásico para robar datos de tarjetas).",
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Vigilancia de pagos", color = TextPrimary, fontSize = 14.sp)
+                Text(
+                    if (enabled) "Activa mientras el escudo esté encendido"
+                    else "Desactivada",
+                    color = TextSecondary, fontSize = 12.sp
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    PaymentGuard.setEnabled(context, it)
+                    enabled = it
+                    status = PaymentGuard.status(context)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = PayYellow,
+                    checkedThumbColor = TextPrimary
+                )
+            )
+        }
+
+        if (enabled && !status.usageAccess) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { PaymentGuard.openUsageSettings(context) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    "Dar acceso para detectar apps bancarias",
+                    color = PayYellow, fontSize = 13.sp
+                )
+            }
+        }
+
+        if (status.overlayCount > 0) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "⚠ ${status.overlayCount} app(s) con permiso de superposición. " +
+                    "Si no la reconoces, revócala antes de pagar.",
+                color = PayYellow, fontSize = 12.sp, lineHeight = 17.sp
+            )
+        }
     }
 }
 

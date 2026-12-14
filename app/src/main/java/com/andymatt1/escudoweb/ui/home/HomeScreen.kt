@@ -28,21 +28,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.andymatt1.escudoweb.MainViewModel
 import com.andymatt1.escudoweb.data.StatsStore
 import com.andymatt1.escudoweb.license.LicenseManager
+import com.andymatt1.escudoweb.protection.PaymentGuard
 import com.andymatt1.escudoweb.ui.common.ActivationCard
 import com.andymatt1.escudoweb.ui.theme.AccentCyan
 import com.andymatt1.escudoweb.ui.theme.BgCard
@@ -68,6 +74,9 @@ import com.andymatt1.escudoweb.ui.theme.TextPrimary
 import com.andymatt1.escudoweb.ui.theme.TextSecondary
 import java.util.concurrent.TimeUnit
 
+private val WarnYellow = Color(0xFFFFD93D)
+private val PurpleSoft = Color(0xFFB06CFF)
+
 @Composable
 fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
     val running by viewModel.vpnRunning.collectAsState()
@@ -77,6 +86,9 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
     val updateState by viewModel.updateState.collectAsState()
     val privateDns by viewModel.privateDnsActive.collectAsState()
     val activated by LicenseManager.activated.collectAsState()
+    val trialRemaining by LicenseManager.trialRemaining.collectAsState()
+    // Reacciona en vivo: cuando la prueba llega a 0, se bloquea al instante.
+    val hasAccess = activated || trialRemaining > 0L
 
     Column(
         modifier = Modifier
@@ -137,15 +149,27 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
 
         Spacer(Modifier.height(28.dp))
 
+        // Contador de la prueba gratis (solo mientras dure).
+        if (!activated && trialRemaining > 0L) {
+            TrialCounter(trialRemaining)
+            Spacer(Modifier.height(16.dp))
+        }
+
         PowerButton(
             running = running,
-            locked = !activated,
+            locked = !hasAccess,
             onToggle = onToggle
         )
 
         if (!activated) {
             Spacer(Modifier.height(20.dp))
             ActivationCard()
+        }
+
+        // Todo se enciende de una sola vez con el escudo.
+        if (running) {
+            Spacer(Modifier.height(4.dp))
+            ProtectionsPanel()
         }
 
         Spacer(Modifier.height(24.dp))
@@ -226,6 +250,133 @@ private fun Header(checking: Boolean, onRefresh: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Panel que muestra todo lo que se enciende junto con el escudo:
+ * anuncios, phishing/malware, rastreo y protección de pagos.
+ */
+@Composable
+private fun ProtectionsPanel() {
+    val context = LocalContext.current
+    val status = remember { PaymentGuard.status(context) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = BgSurface),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.Shield, null, tint = ShieldGreen,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Protecciones activas",
+                    color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "ON",
+                    color = ShieldGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
+            ProtectionRow(
+                "Anti-anuncios", "En apps y navegadores", ShieldGreen
+            )
+            ProtectionRow(
+                "Anti-phishing y malware", "Dominios falsos y estafas bloqueados por DNS",
+                AccentCyan
+            )
+            ProtectionRow(
+                "Anti-rastreo", "Analíticas y trackers fuera de tu red", PurpleSoft
+            )
+            ProtectionRow(
+                "Protección de pagos", "Vigilancia anti-fraude mientras pagas", WarnYellow
+            )
+
+            if (status.enabled && !status.usageAccess) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { PaymentGuard.openUsageSettings(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        "Dar acceso para proteger pagos",
+                        color = WarnYellow, fontSize = 12.5.sp
+                    )
+                }
+            } else if (status.overlayCount > 0) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "⚠ ${status.overlayCount} app(s) pueden dibujar encima de otras. " +
+                        "Revísalas si vas a pagar.",
+                    color = WarnYellow, fontSize = 12.sp, lineHeight = 17.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProtectionRow(title: String, subtitle: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .background(color.copy(alpha = 0.18f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Rounded.Check, null, tint = color,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = TextSecondary, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun TrialCounter(remainingMs: Long) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF38BDF8).copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Rounded.Timer, null, tint = Color(0xFF38BDF8),
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "PRUEBA GRATIS ·",
+            color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            LicenseManager.formatRemaining(remainingMs),
+            color = Color(0xFFFFD93D),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
     }
 }
 

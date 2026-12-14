@@ -1,5 +1,8 @@
 package com.andymatt1.escudoweb.ui.common
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,14 +13,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -44,129 +50,254 @@ import com.andymatt1.escudoweb.ui.theme.TextPrimary
 import com.andymatt1.escudoweb.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
+private val TrialCyan = Color(0xFF38BDF8)
+private val WarnYellow = Color(0xFFFFD93D)
+
+/** Usuario de soporte / venta por Telegram. */
+private const val TELEGRAM_USER = "NebulosaModpro"
+
 /**
- * Tarjeta de activación de licencia. Muestra el estado (activado/pendiente)
- * o el formulario para ingresar el código comprado.
+ * Tarjeta de licencia con tres estados:
+ *  1. Premium activado
+ *  2. Prueba gratis vigente (contador regresivo de 1 hora)
+ *  3. Prueba agotada → contacto por Telegram + formulario de código
  */
 @Composable
 fun ActivationCard(modifier: Modifier = Modifier) {
     val activated by LicenseManager.activated.collectAsState()
+    val trialActive by LicenseManager.trialActive.collectAsState()
+    val trialRemaining by LicenseManager.trialRemaining.collectAsState()
     val savedCode by LicenseManager.code.collectAsState()
     val devices by LicenseManager.devices.collectAsState()
     val maxDevices by LicenseManager.maxDevices.collectAsState()
-    val context = LocalContext.current
 
-    if (activated) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ShieldGreen.copy(alpha = 0.14f)),
-            shape = RoundedCornerShape(18.dp),
-            modifier = modifier.fillMaxWidth()
+    when {
+        activated -> ActivatedCard(modifier, savedCode, devices, maxDevices)
+        trialActive -> TrialCard(modifier, trialRemaining)
+        else -> ExpiredCard(modifier)
+    }
+}
+
+// ------------------------------------------------------------ 1) Premium
+
+@Composable
+private fun ActivatedCard(
+    modifier: Modifier,
+    code: String,
+    devices: Int,
+    max: Int
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = ShieldGreen.copy(alpha = 0.14f)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Verified, null, tint = ShieldGreen, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        "EscudoWeb Premium activado",
-                        color = ShieldGreen, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "Código ${savedCode.takeLast(9)} · $devices/$maxDevices dispositivos",
-                        color = TextSecondary, fontSize = 12.sp
-                    )
-                }
+            Icon(Icons.Rounded.Verified, null, tint = ShieldGreen, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    "EscudoWeb Premium activado",
+                    color = ShieldGreen, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Código ${code.takeLast(9)} · $devices/$max dispositivos",
+                    color = TextSecondary, fontSize = 12.sp
+                )
             }
         }
-        return
     }
+}
 
-    var input by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+// ------------------------------------------------- 2) Prueba de 1 hora
+
+@Composable
+private fun TrialCard(modifier: Modifier, remainingMs: Long) {
+    var showForm by remember { mutableStateOf(false) }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = BgSurface),
+        colors = CardDefaults.cardColors(containerColor = TrialCyan.copy(alpha = 0.12f)),
         shape = RoundedCornerShape(18.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Lock, null, tint = Color(0xFFFFD93D), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Timer, null, tint = TrialCyan, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Activar EscudoWeb",
-                    color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+                    "Prueba gratis",
+                    color = TrialCyan, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    LicenseManager.formatRemaining(remainingMs),
+                    color = WarnYellow,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Escudo y análisis son Premium. Ingresa el código que " +
-                    "recibiste tras tu compra (válido para 2 dispositivos).",
+                "Tu prueba completa termina en el contador de arriba. " +
+                    "Después activa tu licencia para seguir protegido sin límites.",
                 color = TextSecondary, fontSize = 12.5.sp, lineHeight = 18.sp
             )
             Spacer(Modifier.height(12.dp))
-
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it.uppercase() },
-                placeholder = {
-                    Text("ESCUDO-XXXX-XXXX-XXXX", color = TextSecondary, fontSize = 14.sp)
-                },
-                singleLine = true,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    focusedBorderColor = ShieldGreen,
-                    unfocusedBorderColor = BgCard
-                )
-            )
-
-            error?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, color = DangerRed, fontSize = 12.5.sp, lineHeight = 17.sp)
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { showForm = !showForm },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Code, null, tint = TextPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Ya tengo código", color = TextPrimary, fontSize = 13.sp)
+                }
             }
+            AnimatedVisibility(visible = showForm) {
+                CodeForm()
+            }
+        }
+    }
+}
 
+// --------------------------------------------------- 3) Prueba agotada
+
+@Composable
+private fun ExpiredCard(modifier: Modifier) {
+    val context = LocalContext.current
+    var showForm by remember { mutableStateOf(false) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = DangerRed.copy(alpha = 0.12f)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lock, null, tint = WarnYellow, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Tu prueba gratis terminó",
+                    color = WarnYellow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Consigue tu licencia Premium escribiéndome por Telegram. " +
+                    "Te entrego tu código de activación al instante.",
+                color = TextSecondary, fontSize = 12.5.sp, lineHeight = 18.sp
+            )
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
-                    if (loading) return@Button
-                    loading = true
-                    error = null
-                    scope.launch {
-                        val result = LicenseManager.activate(context, input)
-                        loading = false
-                        when (result) {
-                            is LicenseManager.ActivationResult.Success -> {
-                                input = ""
-                            }
-                            is LicenseManager.ActivationResult.Error -> {
-                                error = result.message
-                            }
-                        }
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://t.me/$TELEGRAM_USER")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
                     }
                 },
-                enabled = !loading && input.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ShieldGreen)
+                colors = ButtonDefaults.buttonColors(containerColor = TrialCyan)
             ) {
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = TextPrimary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Verificando…", color = TextPrimary)
-                } else {
-                    Text("ACTIVAR", color = Color(0xFF04121B), fontWeight = FontWeight.Bold)
+                Text(
+                    "Escribir en Telegram  @$TELEGRAM_USER",
+                    color = Color(0xFF04121B), fontWeight = FontWeight.Bold, fontSize = 14.sp
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { showForm = !showForm },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.Code, null, tint = TextPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Ya tengo mi código de activación", color = TextPrimary, fontSize = 13.sp)
+            }
+            AnimatedVisibility(visible = showForm) {
+                CodeForm()
+            }
+        }
+    }
+}
+
+// --------------------------------------------------------- formulario
+
+@Composable
+private fun CodeForm() {
+    val context = LocalContext.current
+    var input by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    Column {
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it.uppercase() },
+            placeholder = {
+                Text("ESCUDO-XXXX-XXXX-XXXX", color = TextSecondary, fontSize = 14.sp)
+            },
+            singleLine = true,
+            enabled = !loading,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedBorderColor = ShieldGreen,
+                unfocusedBorderColor = BgCard
+            )
+        )
+
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = DangerRed, fontSize = 12.5.sp, lineHeight = 17.sp)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                if (loading) return@Button
+                loading = true
+                error = null
+                scope.launch {
+                    val result = LicenseManager.activate(context, input)
+                    loading = false
+                    when (result) {
+                        is LicenseManager.ActivationResult.Success -> input = ""
+                        is LicenseManager.ActivationResult.Error -> error = result.message
+                    }
                 }
+            },
+            enabled = !loading && input.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = ShieldGreen)
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = TextPrimary
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Verificando…", color = TextPrimary)
+            } else {
+                Text("ACTIVAR", color = Color(0xFF04121B), fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,22 +21,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,9 +48,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,24 +69,27 @@ import com.andymatt1.escudoweb.ui.theme.TextSecondary
 
 private val WarnOrange = Color(0xFFFF9F43)
 private val WarnYellow = Color(0xFFFFD93D)
+private val PurpleSoft = Color(0xFFB06CFF)
 
 @Composable
 fun AnalysisScreen() {
     val state by Analyzer.state.collectAsState()
     val context = LocalContext.current
-    val hasStorage = remember { mutableStateOf(hasStorageAccess(context)) }
+    var hasStorage by remember { mutableStateOf(hasStorageAccess(context)) }
     val activated by LicenseManager.activated.collectAsState()
+    val trialRemaining by LicenseManager.trialRemaining.collectAsState()
+    val hasAccess = activated || trialRemaining > 0L
 
     val allFilesLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        hasStorage.value = hasStorageAccess(context)
+        hasStorage = hasStorageAccess(context)
     }
 
     val storagePermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasStorage.value = granted
+        hasStorage = granted
     }
 
     fun requestStorage() {
@@ -105,24 +112,39 @@ fun AnalysisScreen() {
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // ------------------------------ encabezado
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Analytics, null, tint = ShieldGreen, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "Analizar ahora",
-                color = TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(ShieldGreen.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Analytics, null, tint = ShieldGreen,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    "Analizar ahora",
+                    color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Malware · basura · duplicados · permisos",
+                    color = TextSecondary, fontSize = 12.sp
+                )
+            }
         }
 
-        // ---------- Licencia ----------
-        if (!activated) {
+        // ------------------------------ licencia / prueba
+        if (!hasAccess) {
             ActivationCard()
         }
 
-        // ---------- Acceso a archivos (opcional pero recomendado) ----------
-        if (!hasStorage.value) {
+        // ------------------------------ acceso a archivos
+        if (!hasStorage) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = BgCard),
                 shape = RoundedCornerShape(16.dp),
@@ -144,135 +166,144 @@ fun AnalysisScreen() {
                         onClick = { requestStorage() },
                         shape = RoundedCornerShape(10.dp)
                     ) {
+                        Icon(
+                            Icons.Rounded.FileDownload, null, tint = TextPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text("Dar acceso a archivos", color = TextPrimary, fontSize = 13.sp)
                     }
                 }
             }
         }
 
-        // ---------- Botón analizar ----------
-        Button(
-            onClick = {
-                when {
-                    state.running -> Analyzer.cancel()
-                    activated -> Analyzer.start(context)
-                    // Sin licencia: la tarjeta de activación está arriba.
+        // ------------------------------ escaneo en curso
+        if (state.running) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = BgSurface),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF0A1733), Color(0xFF0D1530))
+                            )
+                        )
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CyberScanner(state)
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedButton(
+                            onClick = { Analyzer.cancel() },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                "DETENER ANÁLISIS",
+                                color = DangerRed,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (state.running) DangerRed else ShieldGreen
-            )
-        ) {
-            if (state.running) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = TextPrimary
+            }
+        } else {
+            // ------------------------------ botón analizar
+            Button(
+                onClick = { if (hasAccess) Analyzer.start(context) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp),
+                shape = RoundedCornerShape(16.dp),
+                enabled = hasAccess,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ShieldGreen,
+                    disabledContainerColor = BgCard
                 )
-                Spacer(Modifier.width(10.dp))
-                Text("DETENER", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            } else {
-                Icon(Icons.Rounded.Security, null, tint = Color(0xFF04121B))
+            ) {
+                Icon(
+                    Icons.Rounded.GppGood, null,
+                    tint = if (hasAccess) Color(0xFF04121B) else TextSecondary
+                )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "ANALIZAR AHORA",
-                    color = Color(0xFF04121B),
+                    color = if (hasAccess) Color(0xFF04121B) else TextSecondary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
 
-        // ---------- Progreso ----------
-        if (state.running) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = BgSurface),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        state.phase.label,
-                        color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { state.phaseProgress },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = ShieldGreen,
-                        trackColor = BgCard
-                    )
-                    if (state.currentFile.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            state.currentFile,
-                            color = TextSecondary, fontSize = 11.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (state.scannedApps > 0) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "${state.scannedApps} apps · ${state.scannedFiles} archivos revisados",
-                            color = TextSecondary, fontSize = 11.sp
-                        )
-                    }
-                }
-            }
-        }
-
-        // ---------- Resultados ----------
+        // ------------------------------ resultados
         if (!state.running && state.findings.isNotEmpty()) {
-            // Resumen
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SummaryCard(
                     value = state.count(Analyzer.Severity.HIGH).toString(),
                     label = "Peligros",
+                    icon = Icons.Rounded.Warning,
                     color = DangerRed,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryCard(
                     value = state.count(Analyzer.Severity.MED).toString(),
                     label = "Riesgos",
+                    icon = Icons.Rounded.Security,
                     color = WarnOrange,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryCard(
                     value = formatBytes(state.junkBytes),
                     label = "Basura",
+                    icon = Icons.Rounded.CleaningServices,
                     color = AccentCyan,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryCard(
                     value = formatBytes(state.dupeBytes),
                     label = "Duplicados",
-                    color = Color(0xFFB06CFF),
+                    icon = Icons.Rounded.Analytics,
+                    color = PurpleSoft,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Malware
             val malware = state.findings.filter { it.section == Analyzer.Section.MALWARE }
             if (malware.isNotEmpty()) {
-                SectionCard(title = "Malware y apps de riesgo", icon = Icons.Rounded.Warning) {
+                SectionCard(
+                    title = "Malware y apps de riesgo",
+                    subtitle = "Acciones de un toque",
+                    icon = Icons.Rounded.Warning,
+                    accent = DangerRed,
+                    count = malware.size
+                ) {
                     malware.forEach { FindingRow(it) }
                 }
             }
 
-            // Basura
             val junkFindings = state.findings.filter { it.section == Analyzer.Section.JUNK }
             if (state.junkItems.isNotEmpty() || junkFindings.isNotEmpty()) {
-                SectionCard(title = "Archivos basura", icon = Icons.Rounded.CleaningServices) {
+                SectionCard(
+                    title = "Archivos basura",
+                    subtitle = "Temporales, APKs viejos y caché",
+                    icon = Icons.Rounded.CleaningServices,
+                    accent = AccentCyan,
+                    count = state.junkItems.size
+                ) {
                     if (state.junkItems.isNotEmpty()) {
                         Text(
                             "${state.junkItems.size} elementos · ${formatBytes(state.junkBytes)}",
                             color = TextSecondary, fontSize = 13.sp
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         state.junkItems.take(8).forEach { item ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -320,14 +351,14 @@ fun AnalysisScreen() {
                 }
             }
 
-            // Duplicados
             if (state.dupeGroups.isNotEmpty()) {
-                SectionCard(title = "Archivos duplicados", icon = Icons.Rounded.Analytics) {
-                    Text(
-                        "${state.dupeGroups.size} grupos · ${formatBytes(state.dupeBytes)} recuperables",
-                        color = TextSecondary, fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
+                SectionCard(
+                    title = "Archivos duplicados",
+                    subtitle = "Conserva una copia, borra el resto",
+                    icon = Icons.Rounded.Analytics,
+                    accent = PurpleSoft,
+                    count = state.dupeGroups.size
+                ) {
                     state.dupeGroups.take(15).forEach { group ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -364,10 +395,15 @@ fun AnalysisScreen() {
                 }
             }
 
-            // Seguridad
             val security = state.findings.filter { it.section == Analyzer.Section.SECURITY }
             if (security.isNotEmpty()) {
-                SectionCard(title = "Permisos y seguridad", icon = Icons.Rounded.Security) {
+                SectionCard(
+                    title = "Permisos y seguridad",
+                    subtitle = "Auditoría del dispositivo",
+                    icon = Icons.Rounded.GppGood,
+                    accent = ShieldGreen,
+                    count = security.size
+                ) {
                     security.forEach { FindingRow(it) }
                 }
             }
@@ -381,36 +417,51 @@ fun AnalysisScreen() {
             }
         }
 
-        // ---------- Estado inicial ----------
+        // ------------------------------ estado inicial
         if (!state.running && state.findings.isEmpty()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = BgSurface),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(horizontal = 22.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        Icons.Rounded.Info, null, tint = AccentCyan,
-                        modifier = Modifier.size(34.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .background(ShieldGreen.copy(alpha = 0.14f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.GppGood, null, tint = ShieldGreen,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
                     Text(
-                        "Sin análisis todavía",
-                        color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+                        "Escaneo profundo del dispositivo",
+                        color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "Revisa tus apps, busca archivos basura y duplicados, " +
-                            "y comprueba permisos peligrosos. Todo se analiza " +
-                            "en tu teléfono, sin enviar nada a internet.",
+                        "Busca apps con comportamiento de troyano, archivos basura, " +
+                            "duplicados y permisos peligrosos.\n\nTodo se analiza en tu " +
+                            "teléfono: nada se envía a internet.",
                         color = TextSecondary, fontSize = 13.sp,
-                        lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        lineHeight = 20.sp, textAlign = TextAlign.Center
                     )
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("Malware", DangerRed)
+                        Pill("Basura", AccentCyan)
+                        Pill("Duplicados", PurpleSoft)
+                        Pill("Permisos", ShieldGreen)
+                    }
                 }
             }
         }
@@ -420,26 +471,49 @@ fun AnalysisScreen() {
 }
 
 @Composable
+private fun Pill(text: String, color: Color) {
+    Text(
+        text,
+        color = color,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
+}
+
+@Composable
 private fun SummaryCard(
     value: String,
     label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     color: Color,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = BgCard),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(18.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 6.dp),
+                .padding(vertical = 12.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(3.dp))
-            Text(label, color = TextSecondary, fontSize = 10.sp)
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(color.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(15.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(value, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(2.dp))
+            Text(label, color = TextSecondary, fontSize = 9.5.sp)
         }
     }
 }
@@ -447,24 +521,45 @@ private fun SummaryCard(
 @Composable
 private fun SectionCard(
     title: String,
+    subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    count: Int,
     content: @Composable () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = BgSurface),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = ShieldGreen, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    title,
-                    color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(accent.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(subtitle, color = TextSecondary, fontSize = 11.sp)
+                }
+                if (count > 0) {
+                    Text(
+                        count.toString(),
+                        color = accent,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             content()
         }
     }
@@ -472,6 +567,7 @@ private fun SectionCard(
 
 @Composable
 private fun FindingRow(finding: Analyzer.Finding) {
+    val context = LocalContext.current
     val color = when (finding.severity) {
         Analyzer.Severity.HIGH -> DangerRed
         Analyzer.Severity.MED -> WarnOrange
@@ -479,29 +575,63 @@ private fun FindingRow(finding: Analyzer.Finding) {
         Analyzer.Severity.OK -> ShieldGreen
         Analyzer.Severity.INFO -> TextSecondary
     }
-    val symbol = when (finding.severity) {
-        Analyzer.Severity.HIGH -> "●"
-        Analyzer.Severity.MED -> "●"
-        Analyzer.Severity.LOW -> "●"
-        Analyzer.Severity.OK -> "✓"
-        Analyzer.Severity.INFO -> "○"
+    val (symbol, tint) = when (finding.severity) {
+        Analyzer.Severity.HIGH -> "!" to DangerRed
+        Analyzer.Severity.MED -> "!" to WarnOrange
+        Analyzer.Severity.LOW -> "!" to WarnYellow
+        Analyzer.Severity.OK -> "✓" to ShieldGreen
+        Analyzer.Severity.INFO -> "i" to TextSecondary
     }
+
     Row(
         verticalAlignment = Alignment.Top,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
     ) {
-        Text(symbol, color = color, fontSize = 13.sp, modifier = Modifier.padding(top = 1.dp))
-        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .background(tint.copy(alpha = 0.18f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                symbol,
+                color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(finding.title, color = color, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                finding.title,
+                color = color, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold
+            )
             if (finding.detail.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     finding.detail,
                     color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp
                 )
+            }
+
+            // Acción directa: abrir el desinstalador oficial de Android.
+            val pkg = finding.packageName
+            if (pkg != null && finding.severity != Analyzer.Severity.OK) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { Analyzer.uninstall(context, pkg) },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.DeleteOutline, null, tint = DangerRed,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Desinstalar esta app",
+                        color = DangerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }

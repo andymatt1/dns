@@ -19,11 +19,18 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
 ## Características
 
 - **Interruptor ON/OFF** animado con halo, activación con un toque.
+- **Prueba gratis de 1 hora** para usuarios nuevos, con contador regresivo;
+  al agotarse ofrece contacto por Telegram para comprar la licencia.
+- **Todo en uno**: al encender el escudo se activan anti-anuncios,
+  anti-phishing/malware en DNS, anti-rastreo y **protección de pagos**.
+- **Protección de pagos** (estilo ESET): bloqueo de sitios bancarios falsos,
+  aviso de apps con permiso de superposición y detección de apps financieras.
+- **Desinstalar en un toque** las apps detectadas como de riesgo, y
+  **vigilancia en tiempo real** que avisa en el momento en que se instala
+  una app sospechosa.
 - **Intro con video** al abrir la app (toca para saltar).
-- **Pestaña "Analizar ahora"**: análisis local de malware por heurísticas de
-  permisos (troyanos SMS, droppers, apps ocultas), archivos basura, archivos
-  duplicados (tamaño + SHA-256) y auditoría de permisos (accesibilidad,
-  lectores de notificaciones, apps instaladas fuera de Play Store).
+- **Pestaña "Analizar ahora"** con escáner animado: malware por heurísticas
+  de permisos, archivos basura, duplicados y auditoría de permisos.
 - **Listas de bloqueo**: AdAway + StevenBlack hosts + AdGuard DNS filter +
   Phishing.Database (phishing activo) cada 24 h, con lista integrada de
   respaldo offline (incluye dominios de anuncios de YouTube/Google).
@@ -87,12 +94,15 @@ apksigner sign --ks mi-keystore.jks \
 app/src/main/java/com/andymatt1/escudoweb/
 ├── data/          # StatsStore (estadísticas/lista blanca) + BlocklistManager
 ├── vpn/           # DnsVpnService + utilidades de paquetes DNS
-├── analysis/      # Analyzer: malware, basura, duplicados, seguridad
+├── analysis/      # Analyzer + ThreatMonitor (vigilancia en tiempo real)
+├── protection/    # PaymentGuard (protección de pagos estilo ESET)
+├── license/       # Licencias Supabase + prueba gratis de 1 hora
 ├── updater/       # version.json, descarga e instalación, receiver
 ├── ui/theme/      # Paleta oscura esmeralda/cian
-├── ui/home/       # Escudo: botón, contadores, recientes
-├── ui/analysis/   # Analizar ahora: progreso y resultados
-├── ui/settings/   # Listas, permitidos, actualizaciones, acerca de
+├── ui/home/       # Escudo: botón, contadores, protecciones, recientes
+├── ui/analysis/   # Analizar: escáner cyber animado y resultados
+├── ui/common/     # ActivationCard (prueba / Telegram / código)
+├── ui/settings/   # Listas, permitidos, pagos, actualizaciones, acerca de
 ├── MainViewModel.kt
 ├── SplashActivity.kt   # Intro con video
 └── MainActivity.kt
