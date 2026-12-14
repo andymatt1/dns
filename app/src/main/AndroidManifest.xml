@@ -16,15 +16,22 @@
         android:theme="@style/Theme.EscudoWeb">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".SplashActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:theme="@style/Theme.EscudoWeb">
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.EscudoWeb.Splash"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.EscudoWeb" />
 
         <!-- Servicio VPN local: el tráfico nunca sale del dispositivo. -->
         <service
