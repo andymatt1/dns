@@ -51,7 +51,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +76,6 @@ import com.andymatt1.escudoweb.ui.theme.DangerRed
 import com.andymatt1.escudoweb.ui.theme.ShieldGreen
 import com.andymatt1.escudoweb.ui.theme.TextPrimary
 import com.andymatt1.escudoweb.ui.theme.TextSecondary
-import com.andymatt1.escudoweb.vpn.DnsTest
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -228,114 +226,12 @@ fun HomeScreen(viewModel: MainViewModel, onToggle: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(16.dp))
-        VerifyShieldCard()
-
         Spacer(Modifier.height(20.dp))
 
         RecentCard(recent = recent)
         Spacer(Modifier.height(16.dp))
     }
 }
-
-/**
- * Prueba en vivo del escudo: le pregunta al motor de bloqueo si un
- * dominio de anuncios real devuelve 0.0.0.0 a través del túnel DNS.
- */
-@Composable
-private fun VerifyShieldCard() {
-    val scope = rememberCoroutineScope()
-    var checking by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<DnsTest.Result?>(null) }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = BgSurface),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .background(ShieldGreen.copy(alpha = 0.16f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Verified, null, tint = ShieldGreen,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Comprobar que funciona",
-                        color = TextPrimary, fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "Pregunta real al escudo si bloquea",
-                        color = TextSecondary, fontSize = 11.sp
-                    )
-                }
-                OutlinedButton(
-                    onClick = {
-                        if (checking) return@OutlinedButton
-                        checking = true
-                        result = null
-                        scope.launch {
-                            result = DnsTest.run()
-                            checking = false
-                        }
-                    },
-                    enabled = !checking,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    if (checking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = ShieldGreen
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Probando…", color = TextSecondary, fontSize = 12.sp)
-                    } else {
-                        Text("Comprobar", color = ShieldGreen, fontSize = 12.5.sp)
-                    }
-                }
-            }
-
-            val current = result
-            if (current != null) {
-                Spacer(Modifier.height(10.dp))
-                val (icon, color, text) = when (current) {
-                    is DnsTest.Result.Ok -> Triple(
-                        "✅", ShieldGreen,
-                        "El escudo funciona: bloqueó $PROBE_OK antes de que cargara."
-                    )
-                    is DnsTest.Result.NotBlocked -> Triple(
-                        "⚠️", WarnYellow,
-                        "El escudo respondió, pero ese anuncio no fue bloqueado. " +
-                            "Revisa que las listas estén actualizadas."
-                    )
-                    is DnsTest.Result.Error -> Triple(
-                        "ℹ️", TextSecondary, current.message
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(icon, fontSize = 14.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text,
-                        color = color, fontSize = 12.5.sp, lineHeight = 17.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-private const val PROBE_OK = "ad.doubleclick.net"
 
 @Composable
 private fun Header(checking: Boolean, onRefresh: () -> Unit) {

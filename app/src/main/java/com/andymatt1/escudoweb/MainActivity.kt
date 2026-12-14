@@ -10,9 +10,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
@@ -26,14 +28,20 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.andymatt1.escudoweb.ui.analysis.AnalysisScreen
@@ -94,6 +102,27 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
         colors = listOf(BgDeep, androidx.compose.ui.graphics.Color(0xFF08142E), BgDeep)
     )
 
+    // ---- Adaptación automática a cualquier dispositivo -----------------
+    // Celular: contenido a ancho completo. Tablet / Android TV: contenido
+    // centrado con ancho máximo (compacto) y letra ampliada para leerse
+    // desde el sofá. Todo se recalcula solo al rotar o cambiar de pantalla.
+    val configuration = LocalConfiguration.current
+    val screenW = configuration.screenWidthDp
+    val fontBoost = when {
+        screenW >= 1200 -> 1.6f   // TV grande
+        screenW >= 720 -> 1.25f   // tablet / TV box / celular horizontal
+        else -> 1f                // celular vertical
+    }
+    val baseDensity = LocalDensity.current
+    val deviceDensity = Density(baseDensity.density, baseDensity.fontScale * fontBoost)
+    val contentMax = if (screenW >= 720) {
+        minOf(screenW * 0.65f, 860f).dp
+    } else {
+        640.dp
+    }
+
+    CompositionLocalProvider(LocalDensity provides deviceDensity) {
+
     // Al abrir la app: consulta version.json una vez (dispara forceUpdate)
     // y programa el informe semanal de protección.
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -143,24 +172,34 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
             }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(background)
-                .padding(padding)
+                .padding(padding),
+            contentAlignment = Alignment.TopCenter
         ) {
-            // Cuenta regresiva visible en las tres pestañas.
-            TrialStatusBar()
-
-            Box(
+            // Columna centrada de ancho máximo: en celular ocupa todo el
+            // ancho; en tablet/TV se compacta en el centro de la pantalla.
+            Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .widthIn(max = contentMax)
                     .fillMaxWidth()
+                    .fillMaxHeight()
             ) {
-                when (tab) {
-                    0 -> HomeScreen(viewModel = viewModel, onToggle = toggleProtection)
-                    1 -> AnalysisScreen()
-                    else -> SettingsScreen(viewModel = viewModel)
+                // Cuenta regresiva visible en las tres pestañas.
+                TrialStatusBar()
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    when (tab) {
+                        0 -> HomeScreen(viewModel = viewModel, onToggle = toggleProtection)
+                        1 -> AnalysisScreen()
+                        else -> SettingsScreen(viewModel = viewModel)
+                    }
                 }
             }
         }
@@ -168,4 +207,5 @@ fun AppRoot(viewModel: MainViewModel = viewModel()) {
 
     // Actualización obligatoria: bloquea la app hasta instalar la nueva.
     ForceUpdateDialog()
+    }
 }

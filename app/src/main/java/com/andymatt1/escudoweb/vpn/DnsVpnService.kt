@@ -122,6 +122,10 @@ class DnsVpnService : VpnService() {
         running = true
         _isRunning.value = true
 
+        // Al encender el escudo: refresca las listas de bloqueo si tienen
+        // más de 15 minutos (mínimo corto para no saturar al conmutar).
+        runCatching { BlocklistManager.refreshIfStale(this, 15L * 60 * 1000) }
+
         // Notificación persistente (contador + botón) y arranque automático
         // tras reiniciar el teléfono.
         BootReceiver.setDesired(this, true)

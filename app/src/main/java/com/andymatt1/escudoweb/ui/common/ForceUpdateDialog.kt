@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,6 +72,8 @@ fun ForceUpdateDialog() {
             color = BgSurface,
             shape = RoundedCornerShape(26.dp),
             modifier = Modifier
+                // Compacto en pantallas grandes (tablet / TV): ancho máximo.
+                .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {

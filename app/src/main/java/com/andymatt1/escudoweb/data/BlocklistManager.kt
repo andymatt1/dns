@@ -28,16 +28,33 @@ object BlocklistManager {
         val error: String? = null
     )
 
-    /** Fuentes públicas compatibles con filtrado DNS. */
+    /**
+     * Fuentes públicas. Se combinan formatos:
+     *  - hosts (dominio a dominio)
+     *  - AdGuard DNS / EasyList / EasyPrivacy (reglas ||dominio^ que el
+     *    parser convierte en dominios: cubren banners, pop-ups, iframes,
+     *    videobanners y rastreo moderno que las listas simples no traen).
+     */
     private val SOURCES = listOf(
+        // ---- base: dominios de anuncios ----
         "https://adaway.org/hosts.txt",
         "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
         "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt",
-        // Phishing y malware: dominios de estafas activas (protección extra).
+        // ---- agresivo: anuncios modernos (banners, popups, iframes) ----
+        "https://easylist.to/easylist/easylist.txt",
+        // ---- rastreo, analíticas y telemetría ----
+        "https://easylist.to/easylist/easyprivacy.txt",
+        // ---- servidores de publicidad (Peter Lowe) ----
+        "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext",
+        // ---- otro bloque de servidores de anuncios ----
+        "https://someonewhocares.org/hosts/zero/hosts",
+        // ---- malware y estafas ----
+        "https://urlhaus.abuse.ch/downloads/hostfile/",
         "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-ACTIVE.txt"
     )
 
-    private const val UPDATE_INTERVAL_MS = 24L * 60 * 60 * 1000 // 24 horas
+    /** Las listas se refrescan cada 6 horas (y al encender el escudo). */
+    private const val UPDATE_INTERVAL_MS = 6L * 60 * 60 * 1000
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -93,6 +110,22 @@ object BlocklistManager {
         }
     }
 
+    /**
+     * Actualiza las listas en segundo plano si tienen más de [minAgeMs].
+     * Se llama cada vez que el usuario enciende el escudo (con una edad
+     * mínima corta para no saturar la red si se conmuta mucho).
+     */
+    fun refreshIfStale(context: Context, minAgeMs: Long = UPDATE_INTERVAL_MS) {
+        if (!StatsStore.autoUpdateLists()) return
+        val age = System.currentTimeMillis() - StatsStore.lastListUpdate()
+        if (age <= minAgeMs) return
+
+        val app = context.applicationContext
+        scope.launch {
+            runCatching { updateNow(app) }
+        }
+    }
+
     /** Descarga todas las fuentes, las fusiona y guarda el resultado. */
     suspend fun updateNow(context: Context): Unit = withContext(Dispatchers.IO) {
         synchronized(lock) {
@@ -138,6 +171,10 @@ object BlocklistManager {
     /**
      * ¿Debe bloquearse este dominio? Gana la lista blanca en cualquier nivel
      * del dominio (ej. "ejemplo.com" permite sub.ejemplo.com).
+     *
+     * Bloqueo agresivo: además de las listas, se bloquean por patrones los
+     * subdominios típicos de anuncios modernos (banners, pop-ups, píxeles,
+     * redes de publicidad y telemetría), aunque las listas aún no los traigan.
      */
     fun isBlocked(domain: String): Boolean {
         val d = domain.lowercase().trim('.')
@@ -151,15 +188,43 @@ object BlocklistManager {
             candidate = candidate.substring(dot + 1)
         }
 
+        // 1) Listas descargadas (con emparejamiento por sufijo: sub.ads.x.com
+        //    se bloquea si "x.com" o "ads.x.com" está en la lista).
         val set = domains
         candidate = d
         while (true) {
             if (set.contains(candidate)) return true
             val dot = candidate.indexOf('.')
-            if (dot < 0) return false
+            if (dot < 0) break
             candidate = candidate.substring(dot + 1)
         }
+
+        // 2) Heurística agresiva: etiquetas propias de publicidad y rastreo.
+        for (label in d.split('.')) {
+            if (AGGRESSIVE_LABELS.contains(label)) return true
+        }
+        return false
     }
+
+    /**
+     * Etiquetas de subdominio que siempre indican anuncio/rastreo moderno
+     * (banners, pop-ups, píxeles, redes de anuncios y telemetría).
+     */
+    private val AGGRESSIVE_LABELS = setOf(
+        // publicidad genérica
+        "ads", "ad", "adserver", "adservers", "adtech", "adservice", "adservices",
+        "advert", "adverts", "advertising", "adclick", "adexchange",
+        // banners y ventanas emergentes
+        "banner", "banners", "bannerads", "popup", "popups", "popunder", "popunders",
+        // rastreo y medición
+        "track", "tracker", "tracking", "trackers", "analytics", "telemetry",
+        "metrics", "pixel", "pixels", "beacon", "remarketing", "conversion",
+        // redes de publicidad conocidas (cubren subdominios que no están en hosts)
+        "doubleclick", "googlesyndication", "googleadservices", "googlesyndicationssyndication",
+        "adnxs", "pubmatic", "rubicon", "criteo", "taboola", "outbrain",
+        "openx", "casalemedia", "zedo", "moatads", "serving-sys", "adform",
+        "pagead", "adservice", "amazon-adsystem", "smartadserver"
+    )
 
     /** Convierte texto de listas (hosts / AdGuard DNS) en dominios normalizados. */
     fun parse(text: String): Set<String> {
@@ -198,8 +263,10 @@ object BlocklistManager {
     private fun addDomain(out: MutableSet<String>, raw: String) {
         var d = raw.lowercase().trim().trimEnd('.')
         if (d.startsWith("*.")) d = d.substring(2)
+        // Basura de listas: rutas, comodines, reglas cosméticas (##), etc.
         if (d.isEmpty() || !d.contains('.') || d.contains('/') || d.contains('*') ||
-            d.contains(':') || d.length > 253
+            d.contains(':') || d.contains('#') || d.contains('^') || d.contains('$') ||
+            d.contains('|') || d.contains(' ') || d.length > 253
         ) return
         // Excluir dominios locales y basura de comentarios pegados.
         if (d == "localhost" || d.endsWith(".localhost") || d.endsWith(".local")) return

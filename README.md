@@ -32,8 +32,22 @@ Inspirada en el funcionamiento de las extensiones de bloqueo para navegador
   levantarse solo después de reiniciar el teléfono.
 - **Informe semanal**: cada 7 días notifica cuántos anuncios se
   bloquearon (solo si hubo bloqueos).
-- **Comprobar que funciona**: prueba en vivo que le pregunta al motor de
-  bloqueo si un dominio de anuncios real devuelve 0.0.0.0.
+- **Bloqueo agresivo**: 9 fuentes de listas (AdAway, StevenBlack, AdGuard,
+  EasyList, EasyPrivacy, Peter Lowe, someonewhocares, URLhaus y Phishing
+  Database) + heurística propia que reconoce banners, pop-ups, píxeles,
+  telemetría y redes de anuncios modernas, con emparejamiento por sufijo
+  (bloquea `sub.ads.ejemplo.com` si la lista trae `ejemplo.com`).
+- **Se actualiza solo al encender el escudo**: las listas se refrescan
+  automáticamente cada vez que activas la protección.
+- **Funciona en cualquier dispositivo**: celular, tablet y Android TV /
+  TV box (aparece en el menú de TV, se maneja con el mando y la
+  interfaz se compacta sola al centro de la pantalla con letra ampliada).
+- **Notificación persistente** con el contador de bloqueados en vivo y
+  botón de apagado, tipo antivirus de escritorio.
+- **Arranque automático**: si el escudo estaba encendido, vuelve a
+  levantarse solo después de reiniciar el teléfono.
+- **Informe semanal**: cada 7 días notifica cuántos anuncios se
+  bloquearon (solo si hubo bloqueos).
 - **Todo en uno**: al encender el escudo se activan anti-anuncios,
   anti-phishing/malware en DNS y anti-rastreo.
 - **Desinstalar en un toque** las apps detectadas, y **vigilancia en
@@ -114,7 +128,7 @@ La release se firma sola con `keystore.properties` + `app/escudoweb.keystore`
 ```
 app/src/main/java/com/andymatt1/escudoweb/
 ├── data/          # StatsStore (estadísticas/lista blanca) + BlocklistManager
-├── vpn/           # DnsVpnService, notificación del escudo, boot, prueba DNS
+├── vpn/           # DnsVpnService, notificación del escudo y arranque automático
 ├── analysis/      # Analyzer + ThreatMonitor (vigilancia en tiempo real)
 ├── report/        # Informe semanal de protección
 ├── license/       # Licencias Supabase + prueba gratis + registro anti-duplicado
